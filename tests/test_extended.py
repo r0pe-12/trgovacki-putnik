@@ -2,6 +2,7 @@
 
 import itertools
 import math
+import random
 
 import pytest
 
@@ -9,6 +10,7 @@ from tests.helpers import close, drain, optimal_length, route_length
 from tsp.algorithms import (
     ant_colony,
     branch_and_bound,
+    brute_force,
     cheapest_insertion,
     held_karp,
     mst_approx,
@@ -16,6 +18,7 @@ from tsp.algorithms import (
     simulated_annealing,
 )
 from tsp.core import Instance, random_instance, tour_length
+from tsp.registry import ALGORITHMS
 from tsp.trace import ant_colony as ant_colony_trace
 from tsp.trace import branch_and_bound as branch_and_bound_trace
 from tsp.trace import cheapest_insertion as cheapest_insertion_trace
@@ -28,6 +31,94 @@ def test_mst_within_twice_optimal() -> None:
         for seed in range(1, 6):
             inst = random_instance(n, seed)
             assert mst_approx.solve(inst).length <= 2 * optimal_length(inst) + 1e-9
+
+
+def kruskal_weight(instance: Instance) -> float:
+    """Težina minimalnog razapinjućeg stabla, Kruskalovim algoritmom (nezavisno od paketa)."""
+    n = instance.n
+    root = list(range(n))
+
+    def find(city: int) -> int:
+        while root[city] != city:
+            city = root[city]
+        return city
+
+    weight = 0.0
+    edges = sorted((instance.dist[i][j], i, j) for i in range(n) for j in range(i + 1, n))
+    for distance, i, j in edges:
+        if find(i) != find(j):
+            root[find(i)] = find(j)
+            weight += distance
+    return weight
+
+
+def test_mst_tree_is_minimum() -> None:
+    for n in (5, 12, 30):
+        for seed in range(5):
+            inst = random_instance(n, seed)
+            expected = kruskal_weight(inst)
+            parent = mst_approx.prim_parents(inst)
+            assert close(sum(inst.dist[city][parent[city]] for city in range(1, n)), expected)
+            edges = [s["edge"] for s in mst_approx_trace.steps(inst) if s["type"] == "tree_edge"]
+            assert close(sum(inst.dist[a][b] for a, b in edges), expected)
+
+
+def test_mst_shortcuts_skip_visited_cities() -> None:
+    inst = random_instance(12, 3)
+    visited: list[int] = []
+    shortcuts = 0
+    for step in mst_approx_trace.steps(inst):
+        if step["type"] == "visit":
+            visited.append(step["city"])
+        elif step["type"] == "shortcut":
+            shortcuts += 1
+            assert step["from"] == visited[-1]
+            # Preskaču se samo već posjećeni gradovi; cilj je novi grad ili povratak u 0.
+            assert step["skipped"]
+            assert set(step["skipped"]) <= set(visited)
+            assert step["to"] == 0 or step["to"] not in visited
+    assert shortcuts > 0
+
+
+def test_exact_algorithms_agree_with_ties() -> None:
+    # Cjelobrojna mreža i zaokružene udaljenosti: mnogo ruta iste dužine.
+    rng = random.Random(3)
+    for n in range(4, 9):
+        for _ in range(8):
+            points = [(int(rng.random() * 6), int(rng.random() * 6)) for _ in range(n)]
+            inst = Instance.from_points(points, "euc2d")
+            expected = optimal_length(inst)
+            for solve in (brute_force.solve, held_karp.solve, branch_and_bound.solve):
+                assert close(solve(inst).length, expected)
+
+
+@pytest.mark.parametrize(
+    ("name", "params"),
+    [
+        (
+            "simulated_annealing",
+            {
+                "seed": 5,
+                "t0_factor": 2.0,
+                "cooling": 0.9,
+                "moves_per_temp": 37,
+                "t_end_factor": 0.01,
+            },
+        ),
+        (
+            "ant_colony",
+            {"seed": 4, "ants": 7, "iterations": 13, "rho": 0.9, "pheromone_weight": 2.0},
+        ),
+        ("ant_colony", {"seed": 1, "rho": 1.0, "pheromone_weight": 0.0, "distance_weight": 0.0}),
+    ],
+)
+def test_meta_steps_match_solve_with_params(name: str, params: dict[str, float]) -> None:
+    inst = random_instance(15, 3)
+    tour = ALGORITHMS[name].solve(inst, **params)
+    for detail in ("full", "summary"):
+        done = drain(ALGORITHMS[name].steps(inst, detail=detail, key_budget=5, **params))[-1]
+        assert tuple(done["order"]) == tour.order
+        assert close(done["length"], tour.length)
 
 
 def test_mst_tree_edge_count() -> None:
@@ -222,6 +313,39 @@ def test_aco_pheromone_shape() -> None:
         assert close(step["iter_length"], tour_length(inst, step["iter_order"]))
         assert close(step["best_length"], tour_length(inst, step["best_order"]))
         assert step["best_length"] <= step["iter_length"] + 1e-9
+
+
+def test_aco_update_evaporates_then_every_ant_deposits() -> None:
+    pheromone = [[1.0] * 4 for _ in range(4)]
+    # Rute 0-1-2-3 (dužina 4) i 0-2-1-3 (dužina 8); grane (1, 2) i (0, 3) koriste oba mrava.
+    ant_colony.update_pheromone(pheromone, [([0, 1, 2, 3], 4.0), ([0, 2, 1, 3], 8.0)], 0.5)
+    expected = {
+        (0, 1): 0.5 + 0.25,
+        (2, 3): 0.5 + 0.25,
+        (0, 2): 0.5 + 0.125,
+        (1, 3): 0.5 + 0.125,
+        (1, 2): 0.5 + 0.25 + 0.125,
+        (0, 3): 0.5 + 0.25 + 0.125,
+    }
+    for (a, b), value in expected.items():
+        assert close(pheromone[a][b], value)
+        assert close(pheromone[b][a], value)
+
+
+def test_aco_first_iteration_pheromone() -> None:
+    inst = random_instance(7, 2)
+    n = inst.n
+    rho = 0.4
+    steps = drain(ant_colony_trace.steps(inst, ants=1, iterations=1, rho=rho))
+    step = next(s for s in steps if s["type"] == "iteration")
+    # Početni feromon je broj mrava / dužina rute najbližeg susjeda.
+    initial = 1 / nearest_neighbor.solve(inst).length
+    order = step["iter_order"]
+    on_tour = {frozenset((order[k - 1], order[k])) for k in range(n)}
+    for i in range(n):
+        for j in range(i + 1, n):
+            deposit = 1 / step["iter_length"] if frozenset((i, j)) in on_tour else 0.0
+            assert close(step["pheromone"][i][j], (1 - rho) * initial + deposit)
 
 
 def test_aco_not_worse_than_first_iteration() -> None:

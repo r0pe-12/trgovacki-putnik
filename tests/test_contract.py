@@ -17,6 +17,19 @@ ZERO_DISTANCE = [
     Instance.from_points([(0, 0), (0, 0), (1, 1), (1, 1), (2, 0)]),
 ]
 
+# Najveći broj gradova po algoritmu na stranici (spec, odjeljak 5).
+LIMIT_SIZES = {
+    "brute_force": 10,
+    "branch_and_bound": 14,
+    "held_karp": 15,
+    "ant_colony": 60,
+    "simulated_annealing": 200,
+    "two_opt": 200,
+    "cheapest_insertion": 200,
+    "nearest_neighbor": 200,
+    "mst_approx": 200,
+}
+
 MINOR_TYPES = {"try", "consider", "subset", "reject", "prune", "accept"}
 # Polja koraka `done` koja nisu brojači.
 DONE_FIXED = {"type", "line", "work", "order", "length"}
@@ -107,6 +120,20 @@ def test_summary_budgets(info: AlgorithmInfo) -> None:
         minor = sum(1 for s in body if is_minor(info, s))
         assert minor <= 50
         assert len(body) - minor <= 20
+
+
+@each_algorithm
+def test_default_budgets_at_limit_size(info: AlgorithmInfo) -> None:
+    inst = random_instance(LIMIT_SIZES[info.name], 1)
+    steps = drain(info.steps(inst, detail="summary"))
+    body = steps[:-1]
+    minor = sum(1 for s in body if is_minor(info, s))
+    assert minor <= 40_000
+    assert len(body) - minor <= 10_000
+    # Izostavljeni koraci ne smiju promijeniti rezultat.
+    tour = info.solve(inst)
+    assert tuple(steps[-1]["order"]) == tour.order
+    assert close(steps[-1]["length"], tour.length)
 
 
 @each_algorithm
