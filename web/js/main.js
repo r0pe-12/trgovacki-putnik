@@ -3,6 +3,7 @@
 import { loadContent } from "./content.js";
 import { createEngine } from "./engine/bridge.js";
 import { motion } from "./motion.js";
+import * as charts from "./sections/charts.js";
 import * as lab from "./sections/lab.js";
 import { createStore } from "./store.js";
 import { initTheme } from "./theme.js";
@@ -14,7 +15,7 @@ const SECTIONS = [
   ["problem", null],
   ["laboratorija", lab],
   ["trka", null],
-  ["mjerenja", null],
+  ["mjerenja", charts],
   ["mapa", null],
   ["kraj", null],
 ];

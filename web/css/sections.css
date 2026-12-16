@@ -583,3 +583,196 @@
   line-height: 1.5;
   color: var(--text-3);
 }
+
+/* ── Mjerenja ─────────────────────────────────────────────────────────────── */
+.charts-top {
+  align-items: start;
+}
+.charts-bottom {
+  align-items: start;
+  margin-top: var(--s-12);
+}
+.charts-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-6);
+}
+.chart-title {
+  font-family: var(--font-sans);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text);
+}
+.chart-sub {
+  margin: var(--s-2) 0 var(--s-4);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+.chart-note {
+  margin-top: var(--s-4);
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-2);
+}
+.chart-plot {
+  position: relative;
+}
+.chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.chart-grid {
+  stroke: var(--line-soft);
+  stroke-width: 1;
+}
+.chart-axis {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.chart-limit {
+  stroke: var(--text-3);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+}
+.chart-tick {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  fill: var(--text-3);
+}
+.chart-note-title,
+.chart-note-detail,
+.chart-label {
+  font-family: var(--font-sans);
+  font-size: 13px;
+}
+.chart-note-title {
+  font-weight: 600;
+  fill: var(--text);
+}
+.chart-note-detail {
+  fill: var(--text-2);
+}
+/* Natpisi u polju imaju obris boje pozadine, da ostanu čitljivi preko linija. */
+.chart-note-title,
+.chart-note-detail {
+  paint-order: stroke;
+  stroke: var(--bg);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+.chart-label {
+  fill: var(--text);
+}
+.chart-label-value {
+  font-family: var(--font-mono);
+  fill: var(--text-2);
+}
+.chart-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.chart-mark {
+  fill: var(--accent);
+}
+.chart-mark.is-ring {
+  fill: none;
+  stroke: var(--accent);
+}
+.chart-dot {
+  fill: var(--accent);
+  stroke: var(--bg);
+  stroke-width: 1;
+}
+.chart-series {
+  transition: opacity 120ms ease-out;
+}
+.chart-points {
+  display: none;
+}
+.chart.has-focus .chart-series:not(.is-focus) {
+  opacity: 0.3;
+}
+.chart-series.is-focus .chart-points {
+  display: inline;
+}
+.chart-cursor {
+  stroke: var(--text-3);
+  stroke-width: 1;
+}
+.chart-hover {
+  pointer-events: none;
+}
+.chart-tip {
+  position: absolute;
+  z-index: 1;
+  min-width: 200px;
+  padding: var(--s-3);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  pointer-events: none;
+}
+.chart-tip-row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s-4);
+  margin-top: 6px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.chart-tip-row .name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+.chart-tip-row .num {
+  font-family: var(--font-mono);
+}
+.chart-table th,
+.chart-table td {
+  padding-left: 6px;
+  padding-right: 6px;
+}
+.chart-table .name {
+  white-space: nowrap;
+}
+/* Dvije tabele rasta dijele širine kolona. */
+.chart-table--growth th:nth-child(2) {
+  width: 92px;
+}
+.chart-table--growth th:nth-child(3) {
+  width: 116px;
+}
+.chart-table td.chart-theory {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  color: var(--text-2);
+}
+/* Tabele mjerenja: prva i posljednja kolona poravnate sa ivicama bloka. */
+.chart-table th:first-child,
+.chart-table td:first-child {
+  padding-left: 0;
+}
+.chart-table th:last-child,
+.chart-table td:last-child {
+  padding-right: 0;
+}
+.chart-table tbody tr:focus-visible {
+  outline-offset: -2px;
+}
+
+.chart-formula {
+  text-transform: none;
+}
+.chart-sample {
+  flex: none;
+  width: 30px;
+  height: 10px;
+}

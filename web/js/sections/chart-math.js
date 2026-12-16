@@ -1,0 +1,83 @@
+// Račun grafikona bez DOM-a: skale, podioci, putanje i čitanje podataka mjerenja.
+
+import { formatNum } from "../format.js";
+
+// f(x) linearno po log10(x).
+export function logScale(dMin, dMax, rMin, rMax) {
+  const a = Math.log10(dMin);
+  const span = Math.log10(dMax) - a;
+  return (x) => (span === 0 ? rMin : rMin + ((Math.log10(x) - a) / span) * (rMax - rMin));
+}
+
+export function linearScale(dMin, dMax, rMin, rMax) {
+  const span = dMax - dMin;
+  return (x) => (span === 0 ? rMin : rMin + ((x - dMin) / span) * (rMax - rMin));
+}
+
+// Stepeni broja 10 između min i max (uključivo).
+export function decadeTicks(min, max) {
+  const ticks = [];
+  const last = Math.floor(Math.log10(max) + 1e-9);
+  for (let e = Math.ceil(Math.log10(min) - 1e-9); e <= last; e += 1) ticks.push(10 ** e);
+  return ticks;
+}
+
+// Vrijeme sa jedinicom i najviše tri značajne cifre: „1 µs”, „100 ms”, „55,2 s”.
+export function formatTime(seconds) {
+  const [value, unit] =
+    seconds < 0.9995e-3 ? [seconds * 1e6, "µs"] : seconds < 0.9995 ? [seconds * 1e3, "ms"] : [seconds, "s"];
+  const decimals = value >= 99.95 ? 0 : value >= 9.995 ? 1 : 2;
+  const text = formatNum(value, decimals);
+  return `${text.includes(",") ? text.replace(/,?0+$/, "") : text} ${unit}`;
+}
+
+const coord = (v) => String(Math.round(v * 100) / 100);
+
+// [[x, y], …] → "M…L…"
+export function linePath(points) {
+  return points.map(([x, y], i) => `${i === 0 ? "M" : "L"}${coord(x)},${coord(y)}`).join("");
+}
+
+// Sortirani parovi [x, y] jednog algoritma.
+export function seriesFor(rows, algo, xKey, yKey) {
+  return rows
+    .filter((row) => row.algo === algo)
+    .map((row) => [row[xKey], row[yKey]])
+    .sort((p, q) => p[0] - q[0]);
+}
+
+// Raspon izmjerenih odnosa t(n+1)/t(n); null kad algoritam nema takav red.
+export function ratioRange(growth, algo) {
+  const values = growth.filter((g) => g.algo === algo && g.kind === "ratio").map((g) => g.value);
+  if (values.length === 0) return null;
+  return { min: Math.min(...values), max: Math.max(...values) };
+}
+
+export function exponentOf(growth, algo) {
+  const row = growth.find((g) => g.algo === algo && g.kind === "exponent");
+  return row ? row.value : null;
+}
+
+// Najmanji pozitivan višekratnik koraka koji nije manji od x.
+export function niceCeil(x, step) {
+  return Math.max(step, Math.ceil(x / step - 1e-9) * step);
+}
+
+// Razmiče oznake na najmanje `gap`, čuva redosljed i ostaje u [min, max] koliko može.
+// Vraća nove položaje istim redom kao ulaz.
+export function spreadLabels(positions, gap, min, max) {
+  const order = positions.map((_, i) => i).sort((a, b) => positions[a] - positions[b]);
+  const out = new Array(positions.length);
+  let prev = -Infinity;
+  for (const i of order) {
+    out[i] = Math.max(positions[i], prev + gap, min);
+    prev = out[i];
+  }
+  let next = Infinity;
+  for (let k = order.length - 1; k >= 0; k -= 1) {
+    const i = order[k];
+    out[i] = Math.min(out[i], next - gap, max);
+    next = out[i];
+  }
+  return out;
+}
