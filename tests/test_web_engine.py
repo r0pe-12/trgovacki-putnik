@@ -184,7 +184,15 @@ def test_errors() -> None:
         tsp_web.start(next(_ids), "two_opt", pts, "manhattan", "full", "{}", 10, 10, False)
     with pytest.raises(ValueError):
         tsp_web.start(
-            next(_ids), "simulated_annealing", pts, "euclid", "full", '{"cooling": 2}', 10, 10, False
+            next(_ids),
+            "simulated_annealing",
+            pts,
+            "euclid",
+            "full",
+            '{"cooling": 2}',
+            10,
+            10,
+            False,
         )
     with pytest.raises(ValueError, match="brzina"):
         tsp_web.start(next(_ids), "two_opt", pts, "euclid", "full", '{"brzina": 1}', 10, 10, False)

@@ -47,14 +47,15 @@ def _info(algo: str) -> AlgorithmInfo:
 def _instance(points_json: str, metric: str) -> Instance:
     points = json.loads(points_json)
     if not isinstance(points, list):
-        raise ValueError("tačke moraju biti niz parova koordinata")
+        # Ugovor sa stranicom: svaka greška ulaza je ValueError.
+        raise ValueError("tačke moraju biti niz parova koordinata")  # noqa: TRY004
     return Instance.from_points(points, metric)  # type: ignore[arg-type]
 
 
 def _params(algo: str, function: Callable[..., Any], params_json: str) -> dict[str, Any]:
     params = json.loads(params_json)
     if not isinstance(params, dict):
-        raise ValueError("parametri moraju biti rječnik")
+        raise ValueError("parametri moraju biti rječnik")  # noqa: TRY004
     allowed = [name for name in inspect.signature(function).parameters if name not in _RESERVED]
     for name in params:
         if name not in allowed:
@@ -152,9 +153,9 @@ def count_slice(run_id: int, budget_ms: float) -> str:
             run.counted += 1
             last = step
             # Sat se čita na svakih 64 koraka da brojanje ne uspori.
-            if run.counted % 64 == 0 and time.perf_counter() >= deadline:
-                if step.get("type") != "done":
-                    return '{"finished":false}'
+            due = run.counted % 64 == 0 and time.perf_counter() >= deadline
+            if due and step.get("type") != "done":
+                return '{"finished":false}'
         work = last.get("work", 0) if last is not None else 0
         run.total = {"finished": True, "steps": run.counted, "work": work}
         _forget_if_finished(run_id, run)
