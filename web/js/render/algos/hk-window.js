@@ -1,7 +1,7 @@
-// Prozor tabele stanja Held-Karpa, za više gradova nego što staje u punu tabelu.
-// Prikazuje nekoliko podskupova trenutne veličine oko stanja koje se rješava:
-// kad stižu sva stanja, to su susjedni podskupovi redom kojim ih algoritam obilazi;
-// kad stiže uzorak, to su samo podskupovi čija su stanja zaista stigla.
+// Prozor tabele stanja Held-Karpa, za više gradova nego što staje u punu tabelu,
+// dok stižu sva stanja. Prikazuje nekoliko susjednih podskupova trenutne veličine
+// oko stanja koje se rješava, redom kojim ih algoritam obilazi. Kad stiže samo
+// uzorak stanja, umjesto prozora se prikazuje lista (hk-list.js).
 // Čvorovi se prave jednom; korak mijenja samo ćelije koje su se promijenile.
 
 import { formatInt, formatNum } from "../../format.js";
@@ -91,9 +91,18 @@ export function reconCells(path, n) {
   return cells;
 }
 
+// Vodoravni skrol tabele tako da se ćelija vidi cijela, desno od zalijepljene
+// kolone podskupa; ne mijenja se dok se vidi.
+export function revealColumn(cellLeft, cellWidth, fixed, viewWidth, scrollLeft) {
+  if (!(viewWidth > 0)) return scrollLeft;
+  if (cellLeft - scrollLeft < fixed) return Math.max(0, cellLeft - fixed);
+  if (cellLeft + cellWidth - scrollLeft > viewWidth) return cellLeft + cellWidth - viewWidth;
+  return scrollLeft;
+}
+
 // Početak prozora: ostaje gdje je dok je aktivni red u njemu, inače skače tako
 // da iznad aktivnog ostane `keep` redova. `ahead` redova se čuva ispod aktivnog.
-function slide(start, index, rows, count, ahead, keep = CONTEXT) {
+export function slide(start, index, rows, count, ahead, keep = CONTEXT) {
   const last = Math.max(0, count - rows);
   const s = Math.min(Math.max(start, 0), last);
   const bottom = s + rows - 1 - (s >= last ? 0 : ahead);
@@ -104,8 +113,7 @@ function slide(start, index, rows, count, ahead, keep = CONTEXT) {
 function cellText(state, mask, j) {
   if (!(mask & (1 << j))) return "";
   const entry = state.table.get(mask * state.n + j);
-  // U uzorku se ne zna da li je stanje bez vrijednosti neriješeno ili samo nije stiglo.
-  if (!entry) return state.sampled ? "" : "·";
+  if (!entry) return "·";
   entry.text ??= formatNum(entry.cost, 2);
   return entry.text;
 }
@@ -128,7 +136,6 @@ export function tableWindow(state, { rows = WINDOW_ROWS, start = 0 } = {}) {
     size: state.size,
     level: `${formatInt(state.size)} od ${formatInt(Math.max(n - 1, 0))}`,
     count: `${formatInt(state.states)} / ${formatInt(state.total)}`,
-    sampled: Boolean(state.sampled),
     phase: state.recon ? "route" : "table",
     rows: [],
     active: null,
@@ -145,13 +152,6 @@ export function tableWindow(state, { rows = WINDOW_ROWS, start = 0 } = {}) {
       if (row >= 0 && row < rows) out.route.push([row, cell.end - 1]);
     });
     if (!state.done && state.recon.path[0] !== 0 && out.route.length > 0) out.active = out.route.at(-1);
-  } else if (state.sampled) {
-    const arrived = state.arrived ?? [];
-    const index = arrived.length - 1;
-    // Redovi ispod aktivnog još nisu stigli, pa pri skoku ostaje pola prozora.
-    out.start = slide(start, Math.max(index, 0), rows, Infinity, 0, Math.floor(rows / 2));
-    masks = arrived.slice(out.start, out.start + rows);
-    if (state.current && index >= 0) out.active = [index - out.start, state.current.end - 1];
   } else {
     const size = Math.max(state.size, 1);
     const count = rowsInLevel(n, size);
@@ -176,7 +176,7 @@ export function tableWindow(state, { rows = WINDOW_ROWS, start = 0 } = {}) {
 }
 
 // ── Prikaz ──────────────────────────────────────────────────────────────────
-function el(tag, className, text) {
+export function el(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
@@ -217,20 +217,17 @@ function paintRow(slot, row, prefix = "") {
   }
 }
 
-// Koliko redova staje u visinu tabele (zaglavlje, red iz kog se čita, klizač).
-function rowsThatFit(scroll) {
+// Koliko redova staje u visinu tabele; `taken` je visina zaglavlja i ostalog
+// što nije red prozora (red iz kog se čita, klizač).
+export function rowsThatFit(scroll, taken = 28 + 24 + 8) {
   const height = Number(scroll.clientHeight);
   if (!(height > 0)) return WINDOW_ROWS;
-  return Math.min(MAX_ROWS, Math.max(MIN_ROWS, Math.floor((height - 28 - 24 - 8) / 24)));
+  return Math.min(MAX_ROWS, Math.max(MIN_ROWS, Math.floor((height - taken) / 24)));
 }
 
-export function mountWindow(root, state) {
-  const { n } = state;
-  const cols = n - 1;
-  const name = (city) => state.ctx.labels[city] ?? String(city);
-  root.replaceChildren();
-  root.classList.add("hk");
-
+// Zaglavlje prikaza: naslov, veličina podskupa, broj riješenih stanja i traka
+// napretka sa po jednim segmentom za svaku veličinu podskupa.
+export function mountProgress(root, n) {
   const head = el("div", "hk-head");
   head.append(el("span", "eyebrow", "Tabela stanja C[S, j]"));
   const meta = el("div", "hk-meta");
@@ -246,6 +243,34 @@ export function mountWindow(root, state) {
     levels.append(level);
     fills.push(fill);
   }
+  root.append(head, meta, levels);
+  return { size, count, fills, shares: new Array(n - 1).fill("") };
+}
+
+export function updateProgress(view, state, model, write) {
+  write(view.size, `veličina s = ${model.level}`);
+  write(view.count, model.count);
+  let before = 0;
+  for (let s = 1; s < state.n; s += 1) {
+    const all = levelStates(state.n, s);
+    const share = Math.min(1, Math.max(0, (state.states - before) / all));
+    before += all;
+    const width = `${Math.round(share * 1000) / 10}%`;
+    if (view.shares[s - 1] !== width) {
+      view.shares[s - 1] = width;
+      view.fills[s - 1].style.setProperty("width", width);
+    }
+  }
+}
+
+export function mountWindow(root, state) {
+  const { n } = state;
+  const cols = n - 1;
+  const name = (city) => state.ctx.labels[city] ?? String(city);
+  root.replaceChildren();
+  root.classList.add("hk");
+
+  const progress = mountProgress(root, n);
 
   const scroll = el("div", "hk-scroll");
   const table = el("table", "hk-table is-window");
@@ -273,9 +298,7 @@ export function mountWindow(root, state) {
     legend.append(item);
     return { item, text };
   });
-  const note = el("p", "hk-note", "Stiže uzorak stanja. Tabela prikazuje samo ona koja su stigla; ostala se računaju bez prikaza.");
-  note.hidden = true;
-  root.append(head, meta, levels, scroll, legend, note);
+  root.append(scroll, legend);
 
   // Broj redova se mjeri tek kad legenda zauzme svoju visinu.
   const rows = rowsThatFit(scroll);
@@ -287,9 +310,9 @@ export function mountWindow(root, state) {
   }
   root.hk = {
     kind: "window", n, cols, rows, start: 0, step: undefined,
-    size, count, fills, shares: new Array(cols).fill(""), scroll, table, headSet,
-    source, sourceBody, slots, items, note, marked: [], texts: new Map(),
-    chars: 0, level: -1, column: -1, sampled: null, bare: null,
+    ...progress, scroll, table, headSet,
+    source, sourceBody, slots, items, marked: [], texts: new Map(),
+    chars: 0, level: -1, column: -1, bare: null,
   };
   updateWindow(root, state);
 }
@@ -298,7 +321,6 @@ export function updateWindow(root, state) {
   const view = root.hk;
   if (view.step === state.step) return;
   view.step = state.step;
-  const { n } = state;
   const name = (city) => state.ctx.labels[city] ?? String(city);
   const write = (node, text) => {
     if (view.texts.get(node) === text) return;
@@ -307,34 +329,16 @@ export function updateWindow(root, state) {
   };
   const model = tableWindow(state, { rows: view.rows, start: view.start });
   view.start = model.start;
-  write(view.size, `veličina s = ${model.level}`);
-  write(view.count, model.count);
-
-  // Traka napretka: po jedan segment za svaku veličinu podskupa.
-  let before = 0;
-  for (let s = 1; s < n; s += 1) {
-    const all = levelStates(n, s);
-    const share = Math.min(1, Math.max(0, (state.states - before) / all));
-    before += all;
-    const width = `${Math.round(share * 1000) / 10}%`;
-    if (view.shares[s - 1] !== width) {
-      view.shares[s - 1] = width;
-      view.fills[s - 1].style.setProperty("width", width);
-    }
-  }
+  updateProgress(view, state, model, write);
 
   model.rows.forEach((row, i) => paintRow(view.slots[i], row));
   paintRow(view.source, model.source, "iz ");
-  // Red iz kog se čita postoji samo dok se računa iz stanja koja su sva stigla.
+  // Red iz kog se čita postoji samo dok se stanje računa iz prethodnih.
   const route = model.phase === "route";
-  const bare = model.sampled || route || model.size <= 1;
+  const bare = route || model.size <= 1;
   if (view.bare !== bare) {
     view.bare = bare;
     view.sourceBody.hidden = bare;
-  }
-  if (view.sampled !== model.sampled) {
-    view.sampled = model.sampled;
-    view.note.hidden = !model.sampled;
   }
 
   // Kolona podskupa je široka koliko najduži ispis; u okviru jedne veličine samo raste.
@@ -373,7 +377,7 @@ export function updateWindow(root, state) {
   write(view.items[0].text, route ? "Stanje do kog je rekonstrukcija stigla" : "Stanje koje se upravo računa");
   write(view.items[1].text, route ? "Stanja na najkraćoj ruti" : `Pročitano: izabrani prethodnik${chosen}`);
   write(view.items[2].text, `Pročitano: ${model.source?.rejected.length > LISTED ? "odbačeni kandidati" : "odbačeni kandidat"}${rejected}`);
-  const hide = [route && state.done, model.sampled && !route, model.sampled || route];
+  const hide = [route && state.done, false, route];
   view.items.forEach(({ item }, i) => {
     if (item.hidden !== hide[i]) item.hidden = hide[i];
   });

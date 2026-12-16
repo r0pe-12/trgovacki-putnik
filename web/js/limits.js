@@ -10,6 +10,10 @@ import { formatDuration, formatInt, plural, routeCount } from "./format.js";
 
 export const MAX_CITIES = 200;
 
+// Najviše koraka koje motor javi u sažetom režimu: sporednih (npr. stanja
+// Held-Karpa) i ključnih. Iznad toga stiže uzorak koraka.
+export const STEP_BUDGET = { minor: 40000, key: 10000 };
+
 export const LIMITS = {
   brute_force: { max: 11, fullUpTo: 7, model: "factorial", ref: { n: 11, seconds: 0.72 } },
   branch_and_bound: { max: 14, fullUpTo: 9, model: "bnb", ref: { n: 14, lo: 0.097, hi: 1.89 } },
@@ -21,6 +25,14 @@ export const LIMITS = {
   nearest_neighbor: { max: 200, fullUpTo: 200, model: "quadratic", ref: { n: 200, seconds: 0.00075 } },
   mst_approx: { max: 200, fullUpTo: 200, model: "quadratic", ref: { n: 200, seconds: 0.00162 } },
 };
+
+// Najmanji broj gradova za koji Held-Karp ima više stanja nego što staje u
+// budžet koraka: od njega stiže uzorak stanja, a ne sva.
+export function heldKarpSampledFrom() {
+  let n = 2;
+  while ((n - 1) * 2 ** (n - 2) <= STEP_BUDGET.minor) n += 1;
+  return n;
+}
 
 export function canRun(algo, n) {
   return n <= LIMITS[algo].max;

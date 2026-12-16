@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-  canRun, detailFor, estimateSeconds, exclusionMessage, LIMITS, MAX_CITIES,
+  canRun, detailFor, estimateSeconds, exclusionMessage, heldKarpSampledFrom, LIMITS, MAX_CITIES, STEP_BUDGET,
 } from "../js/limits.js";
 
 const NBSP = " ";
@@ -88,4 +88,12 @@ test("exclusionMessage", () => {
 
   const ants = exclusionMessage("ant_colony", "Kolonija mrava", 120);
   assert.match(ants.detail, /^Za 120 gradova računanje bi trajalo .+, a prikaz koraka ne bi bio čitljiv\.$/);
+});
+
+test("held_karp_states_are_sampled_from_the_size_that_exceeds_the_step_budget", () => {
+  const states = (n) => (n - 1) * 2 ** (n - 2);
+  const from = heldKarpSampledFrom();
+  assert.equal(from, 14);
+  assert.ok(states(from - 1) <= STEP_BUDGET.minor);
+  assert.ok(states(from) > STEP_BUDGET.minor);
 });

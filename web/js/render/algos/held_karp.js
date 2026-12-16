@@ -1,11 +1,13 @@
 // Held-Karp: tabela najkraćih puteva po podskupovima gradova, pa rekonstrukcija rute.
 // Uz platno stoji tabela stanja (aside): do LIMITS.held_karp.fullUpTo gradova cijela,
-// iznad toga prozor koji prati računanje (hk-window.js). U malim panelima nema tabele,
-// samo traka napretka po veličini podskupa.
+// iznad toga prozor koji prati računanje (hk-window.js), a kad stiže samo uzorak
+// stanja, lista pristiglih stanja (hk-list.js). U malim panelima nema tabele, samo
+// traka napretka po veličini podskupa.
 
 import { formatInt, formatNum, plural } from "../../format.js";
-import { LIMITS } from "../../limits.js";
+import { LIMITS, STEP_BUDGET } from "../../limits.js";
 import {
+  badgePlacer,
   baseState,
   describeDone,
   describeStart,
@@ -17,9 +19,19 @@ import {
   names,
   track,
 } from "./common.js";
-import { levelStates, members, mountWindow, reconCells, setLabel, updateWindow } from "./hk-window.js";
+import { mountList, updateList } from "./hk-list.js";
+import {
+  levelStates,
+  members,
+  mountWindow,
+  reconCells,
+  revealColumn,
+  setLabel,
+  updateWindow,
+} from "./hk-window.js";
 
 const TABLE_UP_TO = LIMITS.held_karp.fullUpTo;
+const DENSE_FROM = 6; // od toliko gradova puna tabela ima zbijen ispis, da stane u okvir
 const LISTED_CANDIDATES = 5; // više kandidata od ovoga se u opisu koraka ne nabraja
 
 function totals(n) {
@@ -28,6 +40,9 @@ function totals(n) {
   for (let s = 2; s < n; s += 1) work += levelStates(n, s) * (s - 1);
   return { states: (n - 1) * 2 ** (n - 2), work };
 }
+
+// Vrsta prikaza uz platno: cijela tabela, prozor tabele ili lista pristiglih stanja.
+const asideKind = (state) => (state.n <= TABLE_UP_TO ? "full" : state.sampled ? "list" : "window");
 
 const setName = (state, mask) => `{${names(state, members(mask, state.n))}}`;
 
@@ -81,7 +96,9 @@ function el(tag, className, text) {
 const aside = {
   mount(root, state) {
     const { n } = state;
-    if (n > TABLE_UP_TO) return mountWindow(root, state);
+    const kind = asideKind(state);
+    if (kind === "list") return mountList(root, state);
+    if (kind === "window") return mountWindow(root, state);
     root.replaceChildren();
     root.classList.add("hk");
     const head = el("div", "hk-head");
@@ -89,7 +106,9 @@ const aside = {
     head.append(el("span", "eyebrow", "Tabela stanja C[S, j]"), count);
 
     const scroll = el("div", "hk-scroll");
-    const table = el("table", "hk-table");
+    const dense = n >= DENSE_FROM;
+    const table = el("table", dense ? "hk-table is-dense" : "hk-table");
+    const rowName = (mask) => (dense ? `{${members(mask, n).map((city) => label(state, city)).join(",")}}` : setName(state, mask));
     const headRow = el("tr");
     headRow.append(el("th", "hk-set", "Podskup S"));
     for (let j = 1; j < n; j += 1) headRow.append(el("th", "", `j = ${label(state, j)}`));
@@ -103,7 +122,7 @@ const aside = {
       const row = el("tr");
       if (size !== lastSize && lastSize !== 0) row.classList.add("hk-first");
       lastSize = size;
-      row.append(el("th", "hk-set", setName(state, mask)));
+      row.append(el("th", "hk-set", rowName(mask)));
       for (let j = 1; j < n; j += 1) {
         const cell = el("td");
         if (mask & (1 << j)) {
@@ -135,8 +154,9 @@ const aside = {
 
   update(root, state) {
     const view = root.hk;
-    const kind = state.n > TABLE_UP_TO ? "window" : "full";
+    const kind = asideKind(state);
     if (!view || view.n !== state.n || view.kind !== kind) return aside.mount(root, state);
+    if (kind === "list") return updateList(root, state);
     if (kind === "window") return updateWindow(root, state);
     if (view.step === state.step) return undefined;
     view.step = state.step;
@@ -175,8 +195,9 @@ const aside = {
         view.scroll.scrollTop = Math.max(0, top);
         const cell = view.cells.get(current.mask * state.n + current.end);
         if (cell) {
-          const left = cell.offsetLeft - view.scroll.clientWidth / 2 + cell.offsetWidth / 2;
-          view.scroll.scrollLeft = Math.max(0, left);
+          const fixed = row.children[0]?.offsetWidth ?? 0;
+          const left = revealColumn(cell.offsetLeft, cell.offsetWidth, fixed, view.scroll.clientWidth, view.scroll.scrollLeft);
+          if (left !== view.scroll.scrollLeft) view.scroll.scrollLeft = left;
         }
       }
     }
@@ -239,6 +260,24 @@ export default {
   ],
   aside,
 
+  // Legenda prati ono što je na platnu: put i kandidati se crtaju samo dok stižu
+  // sva stanja, rekonstrukcija crta grane rute, a na kraju ostaje samo ruta.
+  legendFor(state) {
+    if (state.done) return [{ style: "route-final", label: "Najkraća ruta" }];
+    if (state.recon) {
+      return [
+        { style: "accent", label: "Rekonstruisani dio rute" },
+        { style: "accent-thick", label: "Grana koja se upravo čita" },
+      ];
+    }
+    if (state.sampled) {
+      // U uzorku se put zna samo za početna stanja (grana iz polaznog grada).
+      const ring = { style: "ring", label: "Gradovi podskupa koji se računa" };
+      return state.size <= 1 ? [this.legend[0], ring] : [ring];
+    }
+    return this.legend;
+  },
+
   // Da li se uz platno crta tabela stanja: uvijek kad algoritam ima šta da računa.
   hasTable(ctx) {
     return !ctx.compact && ctx.n > 3;
@@ -255,8 +294,10 @@ export default {
       keepTable: ctx.n <= TABLE_UP_TO || !ctx.compact,
       tabular: !ctx.compact && ctx.n > 3,
       table: new Map(), // maska · n + kraj → { cost, computed, prev }; samo pristigla stanja
-      sampled: false, // neka stanja nisu stigla (sažeti režim iznad budžeta koraka)
-      arrived: [], // podskupovi trenutne veličine čija su stanja stigla, redom
+      // Neka stanja ne stižu (sažeti režim iznad budžeta koraka). Uz platno
+      // laboratorije se to zna unaprijed; inače se vidi iz prvog preskoka.
+      sampled: !ctx.compact && total.states > STEP_BUDGET.minor,
+      arrived: [], // stanja trenutne veličine podskupa koja su stigla, redom: { mask, end, cost }
       current: null, // { mask, end, cost, computed, prev, cands }
       recon: null, // { path, edge }
     };
@@ -278,7 +319,7 @@ export default {
       if (step.states - before > 1) state.sampled = true;
       if (inside.length !== state.size) state.arrived = [];
       state.size = inside.length;
-      if (state.keepTable && state.arrived.at(-1) !== mask) state.arrived.push(mask);
+      if (state.keepTable && n > TABLE_UP_TO) state.arrived.push({ mask, end, cost });
       let cands = null;
       let prev = null; // prethodnik se zna samo kad su stigla sva stanja iz kojih se čita
       let computed = cost;
@@ -317,6 +358,13 @@ export default {
       state.recon = { path: step.path, edge: step.edge };
     } else if (step.type === "done") {
       state.current = null;
+      // Ruta je poznata: put rekonstrukcije se dopunjava do polaznog grada, i kad
+      // posljednji koraci rekonstrukcije nisu stigli.
+      const path = state.recon?.path;
+      if (path && path[0] !== 0 && step.order.length === state.n && step.order[0] === 0) {
+        const forward = step.order.at(-1) === path.at(-1);
+        state.recon = { ...state.recon, path: forward ? step.order : [0, ...step.order.slice(1).reverse()] };
+      }
     }
   },
 
@@ -429,7 +477,7 @@ export default {
 
   stats(state) {
     return [
-      { label: "RIJEŠENA STANJA", value: `${formatInt(state.states)} / ${formatInt(state.total)}`, note: "" },
+      { label: "RIJEŠENA STANJA", value: formatInt(state.states), note: `od ${formatInt(state.total)}` },
       {
         label: "VELIČINA PODSKUPA",
         value: `${formatInt(state.size)} / ${formatInt(Math.max(state.n - 1, 0))}`,
@@ -439,7 +487,7 @@ export default {
       {
         label: "DUŽINA RUTE",
         value: state.done ? len(state, state.best.length) : "–",
-        note: state.done ? "najkraća ruta" : "poznata na liniji L7",
+        note: state.done ? "najkraća ruta" : "tek na liniji L7",
       },
     ];
   },
@@ -479,18 +527,20 @@ export default {
     stage.edges(rejected.map((c) => [c.k, end]), "muted-dashed");
     const path = chain(state, mask, end);
     if (path) stage.route(path, "accent-thick", { closed: false });
-    // Natpisi uz put samo uz punu tabelu; sa više gradova bi prekrili platno.
-    const badges = state.n <= TABLE_UP_TO;
-    if (badges && rejected.length > 0) {
-      const cheapest = rejected.reduce((a, b) => (b.cost < a.cost ? b : a));
-      const [x, y] = lerpPoint(points, cheapest.k, end, 0.3);
-      stage.badge(stage.toScreen(x, y), `preko ${label(state, cheapest.k)}: ${len(state, cheapest.cost)}`, "muted");
-    }
-    if (badges && path && path.length >= 2) {
-      const [x, y] = lerpPoint(points, path.at(-2), end, 0.65);
-      const text = `${path.map((city) => label(state, city)).join(" ")} = ${len(state, cost)}`;
-      stage.badge(stage.toScreen(x, y), text, "accent");
-    }
     drawCities(stage, state, { rings: inside, dim });
+    // Natpisi uz put samo uz punu tabelu; sa više gradova bi prekrili platno.
+    // Stoje uz svoju granu, pomjereni toliko da ne prekriju grad ni njegovu oznaku.
+    if (state.n > TABLE_UP_TO) return;
+    const put = badgePlacer(stage, state);
+    if (path && path.length >= 2) {
+      const [x, y] = lerpPoint(points, path.at(-2), end, 0.5);
+      const text = `${path.map((city) => label(state, city)).join(" ")} = ${len(state, cost)}`;
+      put(stage.toScreen(x, y), text, "accent");
+    }
+    if (rejected.length > 0) {
+      const cheapest = rejected.reduce((a, b) => (b.cost < a.cost ? b : a));
+      const [x, y] = lerpPoint(points, cheapest.k, end, 0.5);
+      put(stage.toScreen(x, y), `preko ${label(state, cheapest.k)}: ${len(state, cheapest.cost)}`, "muted");
+    }
   },
 };

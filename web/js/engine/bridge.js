@@ -1,6 +1,8 @@
 // Most između stranice i pozadinske niti u kojoj radi Pyodide.
 // Poruke su opisane u web/js/engine/worker.js.
 
+import { STEP_BUDGET } from "../limits.js";
+
 export class EngineError extends Error {
   // kind: "init" | "python" | "protocol" | "timeout" | "aborted" | "cancelled"
   constructor(kind, message) {
@@ -208,8 +210,8 @@ export function createEngine({ workerUrl, WorkerCtor = Worker, solveTimeoutMs = 
       metric = "euclid",
       detail = "full",
       params = {},
-      minorBudget = 40000,
-      keyBudget = 10000,
+      minorBudget = STEP_BUDGET.minor,
+      keyBudget = STEP_BUDGET.key,
       count = true,
     }) {
       const runId = nextRunId++;

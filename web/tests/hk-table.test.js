@@ -9,12 +9,16 @@ import { euclid } from "../js/render/algos/common.js";
 import {
   WINDOW_ROWS,
   rankOf,
+  revealColumn,
   rowsInLevel,
   setLabel,
   subsetAt,
   tableWindow,
 } from "../js/render/algos/hk-window.js";
+import { stateList } from "../js/render/algos/hk-list.js";
 import { moduleFor } from "../js/render/algos/index.js";
+import { badgeSize, obstacles, overlapArea } from "../js/render/labels.js";
+import { fitView, makeTransform } from "../js/render/transform.js";
 import { circleLayout } from "../js/layouts.js";
 import { createFakeDom } from "./helpers/fake-dom.js";
 import { createFakeStage } from "./helpers/fake-stage.js";
@@ -107,7 +111,6 @@ test("window_follows_the_state_being_solved_when_every_state_arrives", () => {
     if (view.start !== start) moves += 1;
     start = view.start;
     const size = bits(step.mask) - 1;
-    assert.equal(view.sampled, false);
     assert.equal(view.rows.length, WINDOW_ROWS);
     assert.equal(view.level, `${size} od 7`);
     assert.equal(view.count, `${formatInt(step.states)} / 448`);
@@ -145,7 +148,7 @@ test("window_follows_the_state_being_solved_when_every_state_arrives", () => {
   assert.ok(moves < subsets / 8, `pomjeranja: ${moves}`);
 });
 
-test("sampled_window_shows_only_states_that_arrived", () => {
+test("sampled_run_lists_only_states_that_arrived", () => {
   const fixture = load("held_karp.r12");
   const n = 12;
   const state = module.init(fixtureCtx(fixture));
@@ -154,30 +157,78 @@ test("sampled_window_shows_only_states_that_arrived", () => {
   let checked = 0;
   for (const step of fixture.steps) {
     module.apply(state, step);
-    if (step.type === "subset") costs.set(step.mask * n + step.end, formatNum(step.cost, 2));
+    if (step.type === "subset") costs.set(`${setLabel(fixture.labels, step.mask, n)}|${step.end}`, formatNum(step.cost, 2));
     if (step.type !== "subset" && step.type !== "level") continue;
-    const view = tableWindow(state, { start });
+    const view = stateList(state, { rows: 12, start });
     start = view.start;
     // Broj riješenih stanja je kumulativno polje koraka, ne broj pristiglih koraka.
     assert.equal(view.count, `${formatInt(step.states)} / ${formatInt(11264)}`);
+    assert.equal(view.rows.length, 12);
     if (step.type !== "subset" || step.states === 1) continue;
     checked += 1;
-    assert.equal(view.sampled, true);
-    assert.equal(view.source, null, "prethodna stanja nisu stigla");
-    const [row, col] = view.active;
-    assert.equal(view.rows[row].mask, step.mask);
-    assert.equal(view.rows[row].cells[col], formatNum(step.cost, 2));
-    for (const item of view.rows.filter(Boolean)) {
-      assert.equal(bits(item.mask), bits(step.mask));
-      item.cells.forEach((text, c) => {
-        if (numeric(text)) assert.equal(text, costs.get(item.mask * n + c + 1), "izmišljena vrijednost");
-      });
-      assert.ok(item.cells.some(numeric), "red bez ijednog pristiglog stanja");
+    assert.equal(state.sampled, true);
+    // Aktivni red je stanje koje je upravo stiglo: podskup, krajnji grad i cijena.
+    const active = view.rows[view.active];
+    assert.equal(active.label, setLabel(fixture.labels, step.mask, n));
+    assert.equal(active.end, fixture.labels[step.end]);
+    assert.equal(active.cost, formatNum(step.cost, 2));
+    assert.deepEqual(Object.keys(active).sort(), ["cost", "end", "label", "mask"]);
+    const shown = view.rows.filter(Boolean);
+    for (const row of shown) {
+      assert.equal(bits(row.mask), bits(step.mask), "red druge veličine podskupa");
+      assert.equal(row.cost, costs.get(`${row.label}|${fixture.labels.indexOf(row.end)}`), "izmišljena vrijednost");
     }
+    // Pristigla stanja idu redom, bez praznina; prazni redovi su samo na kraju.
+    const firstEmpty = view.rows.indexOf(null);
+    if (firstEmpty >= 0) assert.ok(view.rows.slice(firstEmpty).every((row) => row === null));
+    assert.equal(view.active, shown.length - 1);
   }
   assert.ok(checked > 20);
   assert.ok(costs.size < 100, "uzorak r12 treba da bude uzorkovan");
   assert.equal(state.table.size, costs.size);
+});
+
+test("sampled_reconstruction_lists_the_states_on_the_route_with_their_costs", () => {
+  const fixture = load("held_karp.r12");
+  const n = 12;
+  const state = module.init(fixtureCtx(fixture));
+  const dist = euclid(fixture.points);
+  let seen = 0;
+  let start = 0;
+  for (const step of fixture.steps) {
+    module.apply(state, step);
+    if (step.type !== "reconstruct" && step.type !== "done") continue;
+    const view = stateList(state, { rows: 16, start });
+    start = view.start;
+    assert.equal(view.phase, "route");
+    const onRoute = step.type === "done" ? n - 1 : step.path.filter((city) => city !== 0).length;
+    assert.equal(view.rows.filter(Boolean).length, onRoute);
+    assert.equal(view.route.length, onRoute);
+    let size = n + 1;
+    for (const row of view.rows.filter(Boolean)) {
+      assert.ok(bits(row.mask) < size, "podskupovi se smanjuju niz rutu");
+      size = bits(row.mask);
+    }
+    const complete = step.type === "done" || step.path[0] === 0;
+    if (complete) {
+      // Kad je ruta poznata, cijena svakog stanja na njoj je dužina puta do tog grada.
+      const path = state.recon.path;
+      for (const row of view.rows.filter(Boolean)) {
+        const at = path.findIndex((city) => fixture.labels[city] === row.end);
+        let length = 0;
+        for (let i = 1; i <= at; i += 1) length += dist(path[i - 1], path[i]);
+        assert.equal(row.cost, formatNum(length, 2));
+      }
+      assert.equal(view.active, null);
+    } else {
+      assert.equal(view.rows[view.active].end, fixture.labels[step.path[0]]);
+      // Cijena stanja koje nije bilo u uzorku se ne izmišlja: stoji tačka.
+      for (const row of view.rows.filter(Boolean)) assert.match(row.cost, /^(·|\d+,\d\d)$/);
+    }
+    seen += 1;
+  }
+  // U uzorku r12 ne stižu svi koraci rekonstrukcije; posljednji je done.
+  assert.ok(seen >= 5, `koraka: ${seen}`);
 });
 
 test("reconstruction_marks_the_cells_the_route_goes_through", () => {
@@ -258,7 +309,7 @@ test("long_candidate_lists_are_summarised_in_the_step_text", () => {
   }
 });
 
-test("window_view_keeps_a_small_fixed_set_of_nodes", () => {
+test("sampled_view_is_a_three_column_list_with_a_fixed_set_of_nodes", () => {
   const dom = createFakeDom();
   globalThis.document = dom.document;
   try {
@@ -266,8 +317,13 @@ test("window_view_keeps_a_small_fixed_set_of_nodes", () => {
     const root = dom.element("div");
     module.aside.mount(root, state);
     const created = dom.counts.created;
-    assert.ok(created < 420, `čvorova: ${created}`);
-    assert.equal(root.byTag("tr").length, WINDOW_ROWS + 2, "zaglavlje, red iz kog se čita i prozor");
+    assert.ok(created < 160, `čvorova: ${created}`);
+    assert.equal(root.byClass("hk-list").length, 1);
+    // Tri kolone: podskup, krajnji grad, cijena; nema kolona po krajnjem gradu.
+    const head = root.byTag("thead")[0].byTag("th").map((cell) => cell.textContent);
+    assert.deepEqual(head, ["Podskup S", "kraj j", "C[S, j]"]);
+    assert.equal(root.byTag("tr").length, WINDOW_ROWS + 1, "zaglavlje i redovi liste");
+    for (const row of root.byTag("tbody")[0].byTag("tr")) assert.equal(row.children.length, 3);
     assert.equal(root.byClass("hk-level").length, n - 1);
 
     // Uzorak: stiže svako 59. stanje.
@@ -287,23 +343,52 @@ test("window_view_keeps_a_small_fixed_set_of_nodes", () => {
       writes.push(dom.counts.writes - before);
     }
     assert.equal(dom.counts.created, created, "update ne pravi čvorove");
-    // Novo stanje u istom prozoru: jedna ćelija, isticanje, brojači i traka.
-    assert.ok(writes.at(-1) <= 40, `upisa: ${writes.at(-1)}`);
-    assert.ok(writes.at(-2) <= 40, `upisa: ${writes.at(-2)}`);
+    // Novo stanje: jedan red, isticanje, brojači i traka.
+    assert.ok(writes.at(-1) <= 24, `upisa: ${writes.at(-1)}`);
+    assert.ok(writes.at(-2) <= 24, `upisa: ${writes.at(-2)}`);
 
-    const active = root.byTag("td").filter((cell) => cell.classList.contains("is-active"));
+    const active = root.byTag("tr").filter((row) => row.classList.contains("is-active"));
     assert.equal(active.length, 1);
-    assert.equal(active[0].textContent, "0,75");
+    assert.deepEqual(active[0].children.map((cell) => cell.textContent), ["{0,4,16}", "4", "0,75"]);
     const labels = root.byClass("hk-set").map((cell) => cell.textContent);
-    assert.ok(labels.includes("{0,4,16}"), labels.join(" "));
+    assert.ok(labels.includes("{0,2,18}") && labels.includes("{0,3,17}"), labels.join(" "));
     assert.ok(!labels.includes("{0,1}"), "red prethodne veličine podskupa");
     assert.ok(root.textContent.includes(`178 / ${formatInt(18 * 2 ** 17)}`));
     assert.ok(root.textContent.includes("2 od 18"));
+    assert.ok(root.textContent.includes("uzorak"), "napomena da stiže uzorak");
 
     // Isti korak ponovo: ništa se ne upisuje.
     const before = dom.counts.writes;
     module.aside.update(root, state);
     assert.equal(dom.counts.writes, before);
+  } finally {
+    delete globalThis.document;
+  }
+});
+
+test("table_with_a_column_per_end_city_stays_while_every_state_arrives", () => {
+  const dom = createFakeDom();
+  globalThis.document = dom.document;
+  try {
+    // 13 gradova: 24 576 stanja staje u budžet koraka, pa stižu sva.
+    const points = circleLayout(13);
+    const state = module.init(ctxOf(points, points.map((_, i) => String(i))));
+    const root = dom.element("div");
+    module.aside.mount(root, state);
+    assert.equal(root.byClass("hk-list").length, 0);
+    assert.equal(root.byTag("thead")[0].byTag("th").length, 13, "podskup i 12 krajnjih gradova");
+    assert.equal(root.byTag("tr").length, WINDOW_ROWS + 2, "zaglavlje, red iz kog se čita i prozor");
+    // I prozor od 8 gradova iz uzorka koraka ostaje tabela.
+    const fixture = load("held_karp.r8");
+    const state8 = module.init(fixtureCtx(fixture));
+    const root8 = dom.element("div");
+    module.aside.mount(root8, state8);
+    for (const step of fixture.steps.slice(0, 40)) {
+      module.apply(state8, step);
+      module.aside.update(root8, state8);
+    }
+    assert.equal(root8.byClass("hk-list").length, 0);
+    assert.equal(root8.byTag("thead")[0].byTag("th").length, 8);
   } finally {
     delete globalThis.document;
   }
@@ -325,6 +410,124 @@ test("full_table_stays_for_small_inputs", () => {
     }
     // Poslije rekonstrukcije ostaju istaknuta četiri stanja na ruti.
     assert.equal(root.byTag("td").filter((cell) => cell.classList.contains("is-chosen")).length, 4);
+  } finally {
+    delete globalThis.document;
+  }
+});
+
+// ── Legenda platna ───────────────────────────────────────────────────────────
+const styles = (state) => module.legendFor(state).map((item) => item.style);
+
+test("canvas_legend_matches_what_is_drawn", () => {
+  // Sva stanja stižu: put kroz podskup i odbačeni kandidati.
+  const full = load("held_karp.r8");
+  const state = module.init(fixtureCtx(full));
+  assert.deepEqual(styles(state), ["accent-thick", "muted-dashed"]);
+  let phases = 0;
+  for (const step of full.steps) {
+    module.apply(state, step);
+    if (step.type === "subset") assert.deepEqual(styles(state), ["accent-thick", "muted-dashed"]);
+    if (step.type === "reconstruct") {
+      assert.deepEqual(styles(state), ["accent", "accent-thick"]);
+      phases += 1;
+    }
+  }
+  assert.ok(phases > 0);
+  assert.deepEqual(styles(state), ["route-final"]);
+  assert.equal(module.legendFor(state)[0].label, "Najkraća ruta");
+
+  // Uzorak: put i kandidati se ne crtaju, samo gradovi podskupa.
+  const sampled = load("held_karp.r12");
+  const state12 = module.init(fixtureCtx(sampled));
+  let checked = 0;
+  for (const step of sampled.steps) {
+    module.apply(state12, step);
+    if (step.type !== "subset" || step.states === 1) continue;
+    const stage = createFakeStage({ width: 468 });
+    module.draw(stage, state12, { t: 1, instant: true });
+    const drawn = new Set(
+      stage.calls
+        .filter(([name, items]) => (name === "route" || name === "edges") && items.length > 0)
+        .map((call) => call[2]),
+    );
+    const legend = styles(state12);
+    // Samo početna stanja (jedan grad pored polaznog) imaju put: granu iz grada 0.
+    assert.deepEqual(legend, bits(step.mask) === 2 ? ["accent-thick", "ring"] : ["ring"], "legenda uzorka");
+    for (const style of drawn) assert.ok(legend.includes(style), `crta se ${style}, a nije u legendi`);
+    checked += 1;
+  }
+  assert.ok(checked > 20);
+  // 14 i više gradova: uzorak se zna unaprijed, i prije prvog koraka.
+  const { state: state19 } = nineteen();
+  assert.equal(state19.sampled, true);
+  assert.deepEqual(styles(state19), ["accent-thick", "ring"]);
+  const state13 = module.init(ctxOf(circleLayout(13), circleLayout(13).map((_, i) => String(i))));
+  assert.equal(state13.sampled, false);
+});
+
+// ── Natpisi na platnu uz punu tabelu ─────────────────────────────────────────
+test("path_badges_do_not_cover_cities_or_their_labels", () => {
+  const fixture = load("held_karp.school");
+  const state = module.init(fixtureCtx(fixture));
+  const [width, height] = [468, 540];
+  const { toScreen, toWorld } = makeTransform(fitView(fixture.points, width / height, 0.2), width, height, 28);
+  const screens = fixture.points.map(([x, y]) => toScreen(x, y));
+  const avoid = obstacles(screens, fixture.labels, { big: true });
+  let badges = 0;
+  for (const step of fixture.steps) {
+    module.apply(state, step);
+    if (step.type !== "subset") continue;
+    const stage = createFakeStage({ width, height });
+    stage.toScreen = toScreen;
+    stage.toWorld = toWorld;
+    stage.bigLabels = true;
+    module.draw(stage, state, { t: 1, instant: true });
+    const rects = stage.calls
+      .filter(([name]) => name === "badge")
+      .map(([, [x, y], text]) => {
+        const [w, h] = badgeSize(text);
+        return [x - w / 2, y - h / 2, x + w / 2, y + h / 2];
+      });
+    for (const rect of rects) {
+      badges += 1;
+      for (const other of avoid) assert.equal(overlapArea(rect, other), 0, `natpis preko grada u koraku ${step.states}`);
+      assert.ok(rect[0] >= 8 && rect[2] <= width - 8 && rect[1] >= 8 && rect[3] <= height - 8, "natpis van platna");
+    }
+    if (rects.length === 2) assert.equal(overlapArea(rects[0], rects[1]), 0, "natpisi jedan preko drugog");
+  }
+  assert.ok(badges > 30);
+});
+
+// ── Puna tabela sa 6 i 7 gradova ─────────────────────────────────────────────
+test("active_cell_is_scrolled_clear_of_the_pinned_subset_column", () => {
+  // (lijeva ivica ćelije, širina ćelije, širina zalijepljene kolone, širina okvira, skrol)
+  assert.equal(revealColumn(120, 44, 112, 336, 0), 0, "već se vidi");
+  assert.equal(revealColumn(332, 44, 112, 336, 0), 40, "desno van okvira");
+  assert.equal(revealColumn(156, 44, 112, 336, 60), 44, "ispod zalijepljene kolone");
+  assert.equal(revealColumn(200, 44, 112, 336, 40), 40, "vidi se, skrol ostaje");
+  assert.equal(revealColumn(120, 44, 112, 0, 15), 15, "okvir bez širine");
+});
+
+test("full_table_is_denser_from_six_cities", () => {
+  const dom = createFakeDom();
+  globalThis.document = dom.document;
+  try {
+    const mounted = (n, labels) => {
+      const points = circleLayout(n);
+      const root = dom.element("div");
+      module.aside.mount(root, module.init(ctxOf(points, labels ?? points.map((_, i) => String(i)))));
+      return root;
+    };
+    // Sedam gradova: zbijen ispis podskupa i uže ćelije, da tabela stane u okvir.
+    const seven = mounted(7);
+    assert.equal(seven.byClass("is-dense").length, 1);
+    const sets = seven.byClass("hk-set").map((cell) => cell.textContent);
+    assert.ok(sets.includes("{0,1,3}") && sets.includes("{0,1,2,3,4,5,6}"), sets.slice(-3).join(" "));
+    assert.equal(seven.byTag("tr").length, 1 + 63);
+    // Pet gradova (školski primjer): ispis kao na maketi.
+    const five = mounted(5, ["A", "B", "C", "D", "E"]);
+    assert.equal(five.byClass("is-dense").length, 0);
+    assert.ok(five.byClass("hk-set").map((cell) => cell.textContent).includes("{A, B, C}"));
   } finally {
     delete globalThis.document;
   }
