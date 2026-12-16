@@ -4,11 +4,12 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from typing import Any
 
-from tsp.algorithms import brute_force, held_karp, nearest_neighbor
+from tsp.algorithms import brute_force, held_karp, nearest_neighbor, two_opt
 from tsp.core import Tour
 from tsp.trace import brute_force as brute_force_trace
 from tsp.trace import held_karp as held_karp_trace
 from tsp.trace import nearest_neighbor as nearest_neighbor_trace
+from tsp.trace import two_opt as two_opt_trace
 
 
 @dataclass(frozen=True)
@@ -53,6 +54,16 @@ _ALL: list[AlgorithmInfo] = [
         group="constructive",
         solve=nearest_neighbor.solve,
         steps=nearest_neighbor_trace.steps,
+        exact=False,
+        randomized=False,
+        cli_max_n=None,
+    ),
+    AlgorithmInfo(
+        name="two_opt",
+        title="2-opt",
+        group="local",
+        solve=two_opt.solve,
+        steps=two_opt_trace.steps,
         exact=False,
         randomized=False,
         cli_max_n=None,

@@ -1,0 +1,9 @@
+L1	ruta ← početna ruta (ako nije zadata: ruta najbližeg susjeda iz grada 0)
+L2	ponavljaj:
+L3	    poboljšano ← ne
+L4	    za svaki par grana (a, b) i (c, d) rute koje nemaju zajednički grad, redom:
+L5	        Δ ← d(a, c) + d(b, d) − d(a, b) − d(c, d)
+L6	        ako je Δ < −ε:
+L7	            obrni dio rute od b do c; poboljšano ← da
+L8	dok je poboljšano
+L9	vrati rutu

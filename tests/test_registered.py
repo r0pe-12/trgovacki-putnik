@@ -1,15 +1,18 @@
 """Testovi četiri prijavljena algoritma."""
 
 import itertools
+import math
+import random
 
 import pytest
 
 from tests.helpers import close, drain
-from tsp.algorithms import brute_force, held_karp, nearest_neighbor
-from tsp.core import Instance, canonical, random_instance
+from tsp.algorithms import brute_force, held_karp, nearest_neighbor, two_opt
+from tsp.core import EPS_IMPROVE, Instance, canonical, random_instance, shuffled, tour_length
 from tsp.trace import brute_force as brute_force_trace
 from tsp.trace import held_karp as held_karp_trace
 from tsp.trace import nearest_neighbor as nearest_neighbor_trace
+from tsp.trace import two_opt as two_opt_trace
 
 
 def greedy_from(instance: Instance, start: int) -> list[int]:
@@ -116,3 +119,75 @@ def test_held_karp_n10() -> None:
     for seed in (1, 2):
         inst = random_instance(10, seed)
         assert close(held_karp.solve(inst).length, brute_force.solve(inst).length)
+
+
+def best_two_opt_delta(instance: Instance, order: tuple[int, ...]) -> float:
+    """Najbolja promjena dužine preko svih 2-opt zamjena, grubom silom."""
+    n = len(order)
+    best = 0.0
+    for i in range(n):
+        for j in range(i + 1, n):
+            candidate = list(order)
+            candidate[i : j + 1] = candidate[i : j + 1][::-1]
+            best = min(best, tour_length(instance, candidate) - tour_length(instance, order))
+    return best
+
+
+def test_two_opt_uncrosses() -> None:
+    inst = Instance.from_points([(0, 0), (1, 1), (1, 0), (0, 1)])
+    tour = two_opt.solve(inst, initial=[0, 1, 2, 3])
+    assert close(tour.length, 4.0)
+    done = drain(two_opt_trace.steps(inst, initial=[0, 1, 2, 3]))[-1]
+    assert done["swaps"] == 1
+    assert done["passes"] == 2
+
+
+def test_two_opt_not_worse() -> None:
+    rng = random.Random(11)
+    for seed in range(5):
+        inst = random_instance(12, seed)
+        assert two_opt.solve(inst).length <= nearest_neighbor.solve(inst).length + 1e-9
+        initial = shuffled(list(range(inst.n)), rng)
+        tour = two_opt.solve(inst, initial=initial)
+        assert tour.length <= tour_length(inst, initial) + 1e-9
+        done = drain(two_opt_trace.steps(inst, initial=initial))[-1]
+        assert tuple(done["order"]) == tour.order
+
+
+def test_two_opt_local_optimum() -> None:
+    rng = random.Random(5)
+    for seed in range(5):
+        inst = random_instance(11, seed)
+        for initial in (None, shuffled(list(range(inst.n)), rng)):
+            tour = two_opt.solve(inst, initial=initial)
+            assert best_two_opt_delta(inst, tour.order) >= -EPS_IMPROVE - 1e-12
+
+
+def test_two_opt_swap_lengths_match_orders() -> None:
+    inst = random_instance(12, 3)
+    initial = shuffled(list(range(inst.n)), random.Random(1))
+    swaps = [s for s in two_opt_trace.steps(inst, initial=initial) if s["type"] == "swap"]
+    assert swaps
+    lengths = [s["length"] for s in swaps]
+    assert lengths == sorted(lengths, reverse=True)
+    for step in swaps:
+        assert close(step["length"], tour_length(inst, step["order"]))
+
+
+@pytest.mark.parametrize("initial", [[0, 0, 1], [0, 1, 2, 3, 4], [0, 1, 2, 3, 4, 6]])
+def test_two_opt_bad_initial(initial: list[int]) -> None:
+    inst = random_instance(6, 1)
+    with pytest.raises(ValueError):
+        two_opt.solve(inst, initial=initial)
+    with pytest.raises(ValueError):
+        two_opt_trace.steps(inst, initial=initial)
+
+
+def test_two_opt_circle_terminates() -> None:
+    n = 12
+    points = [(math.cos(2 * math.pi * k / n), math.sin(2 * math.pi * k / n)) for k in range(n)]
+    inst = Instance.from_points(points)
+    perimeter = n * 2 * math.sin(math.pi / n)
+    assert close(two_opt.solve(inst).length, perimeter)
+    scrambled = shuffled(list(range(n)), random.Random(2))
+    assert close(two_opt.solve(inst, initial=scrambled).length, perimeter)
