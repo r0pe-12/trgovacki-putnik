@@ -120,13 +120,15 @@ Vrijednosti su zadate u odnosu na instancu, pa znače isto na platnu i na mapi. 
 | `ant_colony` | `seed` | 0 | sjeme generatora slučajnih brojeva | |
 | | `ants` | min(n, 20) | broj mrava po iteraciji | Dorigo i Stützle preporučuju n; ograničeno na 20 zbog brzine u browseru |
 | | `iterations` | 100 | broj iteracija | izabrano |
-| | `rho` | 0.5 | udio feromona koji isparava po iteraciji | Dorigo i Stützle; potvrđeno podešavanjem |
+| | `rho` | 0.3 | udio feromona koji isparava po iteraciji | podešavanje (Dorigo i Stützle preporučuju 0,5) |
 | | `pheromone_weight` | 1.0 | uticaj feromona na izbor grane | Dorigo i Stützle |
-| | `distance_weight` | 3.0 | uticaj blizine na izbor grane | Dorigo i Stützle (opseg 2 do 5); podešavanje |
+| | `distance_weight` | 5.0 | uticaj blizine na izbor grane | podešavanje, unutar opsega 2 do 5 koji preporučuju Dorigo i Stützle |
 | | početni feromon | broj mrava / L | L je dužina rute najbližeg susjeda | Dorigo i Stützle |
 | | nanošenje | 1 / dužina rute | svaki mrav nanosi na grane svoje rute | Dorigo i Stützle |
 
-Izvor za koloniju mrava: M. Dorigo, T. Stützle, *Ant Colony Optimization*, MIT Press, 2004, poglavlje 3 (Ant System). Za simulirano kaljenje ne postoje opšte preporučene vrijednosti, pa su određene podešavanjem na nasumičnim instancama čija se sjemena ne koriste u mjerenjima.
+Izvor za koloniju mrava: M. Dorigo, T. Stützle, *Ant Colony Optimization*, MIT Press, 2004, poglavlje 3 (Ant System). Za simulirano kaljenje ne postoje opšte preporučene vrijednosti.
+
+Podešavanje (`benchmarks/tune.py`, rezultati u `benchmarks/tune_results.csv`) radi na nasumičnim instancama sa 30 i 60 gradova čija se sjemena ne koriste u mjerenjima. Bira se kombinacija sa najkraćom prosječnom rutom među onima koje su najviše dvostruko sporije od polazne. Za kaljenje je ostala polazna kombinacija (`cooling` 0.98, `moves_per_temp` 20·n). Za koloniju mrava izabrano je `distance_weight` 5 i `rho` 0.3 umjesto polaznih 3 i 0.5; razlika u prosječnoj dužini je oko 0,07 %, dakle u granicama šuma.
 
 Težina grane u koloniji mrava ograničena je odozgo na konačnu vrijednost, pa veliki `distance_weight` uz gradove na istoj poziciji ne izaziva prekoračenje.
 

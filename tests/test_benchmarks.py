@@ -1,5 +1,6 @@
 """Testovi mjerenja: TSPLIB podaci, kratko mjerenje i slike."""
 
+import inspect
 import json
 import subprocess
 import sys
@@ -99,3 +100,36 @@ def test_tune_default_combo_is_in_grid() -> None:
         combo = tune.default_combo(name)
         assert [key for key, _ in combo] == list(grid)
         assert tune.to_params(combo, 10)
+
+
+def test_figures_from_quick(quick_json: Path, tmp_path: Path) -> None:
+    from benchmarks import figures
+
+    created = {path.name for path in figures.build(quick_json, tmp_path)}
+    for name in (
+        "vrijeme_tacni",
+        "vrijeme_heuristike",
+        "memorija_held_karp",
+        "kvalitet_mali",
+        "skolski_primjer_rute",
+    ):
+        for extension in ("pdf", "png"):
+            assert f"{name}.{extension}" in created
+            assert (tmp_path / f"{name}.{extension}").stat().st_size > 1000
+    # Kratko mjerenje nema TSPLIB podatke, pa slike koje od njih zavise ne nastaju.
+    assert "kvalitet_tsplib.pdf" not in created
+    assert "berlin52_rute.pdf" not in created
+
+
+def test_tuned_defaults_match_in_solve_and_steps() -> None:
+    for info in ALGORITHMS.values():
+        solve = inspect.signature(info.solve).parameters
+        steps = inspect.signature(info.steps).parameters
+        for key, parameter in solve.items():
+            if parameter.default is not inspect.Parameter.empty:
+                assert steps[key].default == parameter.default, (info.name, key)
+    # Vrijednosti koje je izabralo podešavanje (benchmarks/tune.py, tune_results.csv).
+    aco = inspect.signature(ALGORITHMS["ant_colony"].solve).parameters
+    assert (aco["distance_weight"].default, aco["rho"].default) == (5.0, 0.3)
+    sa = inspect.signature(ALGORITHMS["simulated_annealing"].solve).parameters
+    assert (sa["cooling"].default, sa["moves_per_temp"].default) == (0.98, None)

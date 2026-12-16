@@ -1,0 +1,19 @@
+algo,params,mean_length,time_s,mark
+simulated_annealing,cooling=0.95 moves_per_n=10,5.350552,0.346,
+simulated_annealing,cooling=0.95 moves_per_n=20,5.302694,0.694,
+simulated_annealing,cooling=0.95 moves_per_n=50,5.257218,1.716,
+simulated_annealing,cooling=0.98 moves_per_n=10,5.287484,0.863,
+simulated_annealing,cooling=0.98 moves_per_n=20,5.253010,1.731,chosen default
+simulated_annealing,cooling=0.98 moves_per_n=50,5.234970,4.429,
+simulated_annealing,cooling=0.99 moves_per_n=10,5.253367,1.742,
+simulated_annealing,cooling=0.99 moves_per_n=20,5.242700,3.519,
+simulated_annealing,cooling=0.99 moves_per_n=50,5.226745,8.951,
+ant_colony,distance_weight=2.0 rho=0.3,5.435188,2.835,
+ant_colony,distance_weight=2.0 rho=0.5,5.446844,2.836,
+ant_colony,distance_weight=2.0 rho=0.7,5.410200,2.840,
+ant_colony,distance_weight=3.0 rho=0.3,5.404970,2.868,
+ant_colony,distance_weight=3.0 rho=0.5,5.399330,2.856,default
+ant_colony,distance_weight=3.0 rho=0.7,5.415948,2.864,
+ant_colony,distance_weight=5.0 rho=0.3,5.395595,2.864,chosen
+ant_colony,distance_weight=5.0 rho=0.5,5.404369,2.867,
+ant_colony,distance_weight=5.0 rho=0.7,5.421604,2.866,

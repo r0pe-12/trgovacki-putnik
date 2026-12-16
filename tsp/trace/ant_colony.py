@@ -31,9 +31,9 @@ def steps(
     seed: int = 0,
     ants: int | None = None,
     iterations: int = 100,
-    rho: float = 0.5,
+    rho: float = 0.3,
     pheromone_weight: float = 1.0,
-    distance_weight: float = 3.0,
+    distance_weight: float = 5.0,
 ) -> Iterator[dict[str, Any]]:
     """Koraci `improve` i `iteration`, na kraju `done`."""
     full = check_detail(detail)
