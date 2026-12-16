@@ -6,6 +6,8 @@ python tools/export_fixtures.py --check   vraća 1 ako neki uzorak nije ažuran
 Slučajevi: `school` (školski primjer, svi koraci), `r12` (dvanaest nasumičnih gradova,
 uzorkovani koraci) i `n3` (tri grada, samo `done`). Gruba sila umjesto `r12` ima `r9`,
 jer bi dvanaest gradova u Pythonu trajalo oko minut pri svakom pokretanju testova.
+Held-Karp ima i `r8`: osam gradova u sažetom režimu sa budžetima stranice, pa stižu
+sva stanja (prozor tabele stanja u laboratoriji).
 Uz to pravi web/tests/fixtures/haversine.json: udaljenosti parova gradova sa mape.
 """
 
@@ -30,17 +32,25 @@ PARAMS: dict[str, dict[str, Any]] = {
     "ant_colony": {"iterations": 5},
 }
 N3 = Instance.from_points([(0.2, 0.2), (1.2, 0.3), (0.6, 0.9)], "euclid")
+# Budžeti uzorkovanja: mali za uzorke, a `PAGE` su podrazumijevani budžeti stranice.
+SMALL = (60, 40)
+PAGE = (40_000, 10_000)
+
+Case = tuple[str, Instance, list[str], str, tuple[int, int]]
 
 
-def cases(algo: str) -> list[tuple[str, Instance, list[str], str]]:
-    """(ime slučaja, instanca, oznake gradova, nivo detalja)."""
+def cases(algo: str) -> list[Case]:
+    """(ime slučaja, instanca, oznake gradova, nivo detalja, budžeti)."""
     n = 9 if algo == "brute_force" else 12
     random = random_instance(n, 3)
-    return [
-        ("school", SCHOOL, list(SCHOOL_NAMES), "full"),
-        (f"r{n}", random, [str(i) for i in range(n)], "summary"),
-        ("n3", N3, ["0", "1", "2"], "full"),
+    out: list[Case] = [
+        ("school", SCHOOL, list(SCHOOL_NAMES), "full", SMALL),
+        (f"r{n}", random, [str(i) for i in range(n)], "summary", SMALL),
+        ("n3", N3, ["0", "1", "2"], "full", SMALL),
     ]
+    if algo == "held_karp":
+        out.append(("r8", random_instance(8, 3), [str(i) for i in range(8)], "summary", PAGE))
+    return out
 
 
 def build() -> dict[Path, str]:
@@ -48,8 +58,8 @@ def build() -> dict[Path, str]:
     out: dict[Path, str] = {}
     for algo, info in ALGORITHMS.items():
         params = PARAMS.get(algo, {})
-        for case, instance, labels, detail in cases(algo):
-            steps = list(info.steps(instance, detail, 60, 40, **params))
+        for case, instance, labels, detail, budgets in cases(algo):
+            steps = list(info.steps(instance, detail, *budgets, **params))
             data: dict[str, Any] = {
                 "algo": algo,
                 "points": [list(point) for point in instance.points],

@@ -101,7 +101,7 @@ function settingsNote(algo, title) {
   const notes = {
     two_opt:
       "2-opt nema drugih parametara. Simulirano kaljenje ovdje nudi početnu temperaturu i hlađenje, a kolonija mrava broj mrava i isparavanje; oba imaju dugme za novo sjeme.",
-    held_karp: `Do ${table} gradova prikazuje se cijela tabela stanja. Iznad toga je zamjenjuju traka napretka po veličini podskupa i broj riješenih stanja, a ruta se na kraju rekonstruiše granu po granu.`,
+    held_karp: `Do ${table} gradova prikazuje se cijela tabela stanja. Iznad toga tabela prikazuje nekoliko podskupova oko stanja koje se upravo računa, uz traku napretka po veličini podskupa; kad stanja ima previše, stiže njihov uzorak. Ruta se na kraju rekonstruiše granu po granu.`,
     brute_force: `Do ${LIMITS.brute_force.fullUpTo} gradova prikazuje se svaka ruta. Iznad toga se prikazuje uzorak ruta, a brojači i dalje broje sve.`,
     nearest_neighbor: "Obilazak uvijek kreće iz grada 0.",
     simulated_annealing: "Isto sjeme daje isti tok; novo sjeme daje drugi niz nasumičnih poteza.",
