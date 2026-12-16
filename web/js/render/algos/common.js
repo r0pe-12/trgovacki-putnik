@@ -1,6 +1,7 @@
 // Zajedničko za module algoritama: dužine, grane, tekst i osnovno stanje.
 
 import { formatInt, formatLength, plural } from "../../format.js";
+import { badgeRect, badgeSize, obstacles, placeBadge } from "../labels.js";
 
 // Dužina zatvorene rute.
 export function routeLength(order, dist) {
@@ -96,6 +97,24 @@ export function describeStart(title) {
 export function drawCities(stage, state, { rings = [], dim = null, strong = null } = {}) {
   stage.cities({ rings, dim, small: state.ctx.compact });
   if (!state.ctx.compact) stage.labels({ strong: strong ?? rings });
+}
+
+// Značke koje ne prekrivaju gradove, njihove oznake ni jedna drugu. Vraća funkciju
+// put(anchor, text, style): `anchor` je željena sredina značke u koordinatama ekrana.
+export function badgePlacer(stage, state) {
+  const own = stage.obstacles?.();
+  const { points, labels } = state.ctx;
+  const avoid = Array.isArray(own)
+    ? own
+    : obstacles(points.map(([x, y]) => stage.toScreen(x, y)), labels, { big: stage.bigLabels === true });
+  // Gore je natpis platna, dolje legenda.
+  const bounds = [8, 40, stage.width - 8, stage.height - 72];
+  return (anchor, text, style) => {
+    const size = badgeSize(text);
+    const at = placeBadge(anchor, size, avoid, bounds);
+    avoid.push(badgeRect(at, size));
+    stage.badge(at, text, style);
+  };
 }
 
 // Tačka na duži a → b za t ∈ [0, 1], u koordinatama svijeta.

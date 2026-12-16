@@ -3,6 +3,7 @@
 // pa promjena teme ne traži ništa osim novog crtanja.
 
 import { cssVar } from "../theme.js";
+import { obstacles, placeLabels } from "./labels.js";
 import { makeTransform } from "./transform.js";
 
 const DASH = [6, 5];
@@ -81,6 +82,7 @@ export function createStage(canvas, { compact = false } = {}) {
     group: "local",
     bigLabels: false, // školski primjer: slova su veća
     finalGrow: 1, // 0..1: koliko je završna ruta podebljana (trka je animira pri završetku)
+    hover: -1, // grad pod pokazivačem: njegova oznaka je istaknuta i kad se ostale ne crtaju
     get width() {
       return width;
     },
@@ -228,20 +230,40 @@ export function createStage(canvas, { compact = false } = {}) {
         g.fill();
       }
     },
+    // Oznake gradova. Svaka stoji tamo gdje ne prekriva drugi grad ni drugu oznaku
+    // i ima obris boje panela, pa linije rute ne prolaze kroz cifre. Iznad
+    // MAX_LABELS gradova crtaju se samo istaknuti gradovi i grad pod pokazivačem.
     labels({ strong = null } = {}) {
-      if (points.length > MAX_LABELS) return;
       const marked = new Set(strong ?? []);
-      g.textAlign = "left";
+      if (valid(stage.hover)) marked.add(stage.hover);
+      const all = points.length <= MAX_LABELS;
+      if (!all && marked.size === 0) return;
+      const texts = points.map((_, city) => labels[city] ?? String(city));
+      const screens = points.map((_, city) => screenOf(city));
+      const placed = all ? placeLabels(screens, texts, { big: stage.bigLabels }) : null;
       g.textBaseline = "alphabetic";
+      g.setLineDash([]);
+      g.lineJoin = "round";
+      g.lineWidth = 4;
+      g.strokeStyle = color("--surface");
       for (let city = 0; city < points.length; city += 1) {
-        const text = labels[city] ?? String(city);
-        const [x, y] = screenOf(city);
         const on = marked.has(city);
+        if (!all && !on) continue;
+        const [x, y] = screens[city];
+        const at = placed ? placed[city] : { x: x + 10, y: y - 8, align: "left" };
         if (stage.bigLabels) g.font = `${on ? 600 : 500} 14px ${fonts.mono}`;
         else g.font = on ? `600 12px ${fonts.mono}` : `400 11px ${fonts.mono}`;
-        g.fillStyle = color(on ? "--text" : "--text-3");
-        g.fillText(text, x + 10, y - 8);
+        g.textAlign = at.align;
+        g.strokeText(texts[city], at.x, at.y);
+        g.fillStyle = color(on ? "--text" : "--text-2");
+        g.fillText(texts[city], at.x, at.y);
       }
+    },
+    // Pravougaonici gradova i njihovih oznaka (ekran), da ih značke zaobiđu.
+    obstacles() {
+      const texts = points.map((_, city) => labels[city] ?? String(city));
+      const screens = points.map((_, city) => screenOf(city));
+      return obstacles(screens, texts, { big: stage.bigLabels, labels: points.length <= MAX_LABELS });
     },
 
     // Značka. `anchor` je indeks grada ili [px, py] (sredina značke).
