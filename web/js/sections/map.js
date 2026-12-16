@@ -134,7 +134,7 @@ export async function mount(el, app) {
   const canvas = h("canvas", { "aria-label": "Karta Crne Gore sa gradovima i rutom" });
   const labelEls = cities.map((city) => {
     const side = LABEL_TOP.has(city.name) ? "top" : LABEL_LEFT.has(city.name) ? "left" : "right";
-    return h("span", { class: "map-label", "data-side": side, text: city.name });
+    return h("span", { class: "map-label", "data-side": side, "data-home": side, text: city.name });
   });
   const mapBox = h("div", { class: "panel map-canvas" }, canvas, ...labelEls);
 
@@ -304,6 +304,10 @@ export async function mount(el, app) {
       const [x, y] = stage.toScreen(world[i][0], world[i][1]);
       label.style.left = `${x}px`;
       label.style.top = `${y}px`;
+      // Na užoj karti naziv lijevo od tačke može izaći iz panela; tada ide ispod tačke.
+      if (label.dataset.home === "left") {
+        label.dataset.side = x - 14 - label.offsetWidth >= 4 ? "left" : "bottom";
+      }
     });
   }
 

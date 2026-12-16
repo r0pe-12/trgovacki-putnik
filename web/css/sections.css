@@ -530,8 +530,9 @@
 }
 .lab-algos {
   display: flex;
+  flex-wrap: wrap; /* rezerva: grupa koja ne stane prelazi u novi red umjesto da izađe iz kolone */
   justify-content: space-between;
-  gap: var(--s-4);
+  gap: 14px var(--s-4);
   margin: 20px 0;
   padding: 14px 0;
   border-top: 1px solid var(--line);
@@ -544,6 +545,7 @@
 }
 .lab-group-title {
   display: flex;
+  white-space: nowrap;
   align-items: center;
   gap: var(--s-2);
   font-size: 13px;
@@ -555,6 +557,18 @@
 }
 .lab-chips .chip.is-disabled {
   cursor: pointer;
+}
+/* Na 1280 px devet čipova sa granicama („≤ 11”) ne staje u jedan red bez užeg razmaka. */
+@media (max-width: 1360px) {
+  .lab-algos {
+    column-gap: var(--s-2);
+  }
+  .lab-chips .chip {
+    gap: 6px;
+    padding-left: 8px;
+    padding-right: 8px;
+    font-size: 12px;
+  }
 }
 .lab-chips .chip.is-disabled.is-selected {
   border-style: dashed;
@@ -580,12 +594,15 @@
   cursor: crosshair;
   touch-action: none;
 }
+/* Tabela Held-Karpa drži svoju širinu (368 px), platno uzima ostatak: 468 px na
+   punoj širini, manje na 1280 px, gdje bi inače tabela ostala bez kolona. */
 .lab-stage.is-split .lab-canvas {
-  flex: none;
-  width: 468px;
+  flex: 1;
+  min-width: 0;
 }
 .lab-aside {
-  flex: 1;
+  flex: none;
+  width: 368px;
   min-width: 0;
 }
 .lab-caption {
@@ -1037,6 +1054,9 @@
 .map-label[data-side="top"] {
   transform: translate(-50%, calc(-100% - 8px));
 }
+.map-label[data-side="bottom"] {
+  transform: translate(-50%, 8px);
+}
 .map-label.is-selected,
 .map-label.is-origin {
   font-size: 13px;
@@ -1051,6 +1071,9 @@
 }
 .map-label.is-origin[data-side="top"] {
   transform: translate(-50%, calc(-100% - 11px));
+}
+.map-label.is-origin[data-side="bottom"] {
+  transform: translate(-50%, 11px);
 }
 .map-side {
   display: flex;
