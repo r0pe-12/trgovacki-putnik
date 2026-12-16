@@ -175,6 +175,7 @@ def test_sa_default_moves_per_temp() -> None:
         {"t0_factor": math.inf},
         {"t_end_factor": 0.0},
         {"t_end_factor": 1.0},
+        {"moves_per_temp": 2.5},
         # Krajnja temperatura iznad početne: hlađenje ne bi imalo nijedan nivo.
         {"t0_factor": 0.0005},
         {"t0_factor": 0.5, "t_end_factor": 0.6},
@@ -248,7 +249,9 @@ def test_aco_full_evaporation_runs() -> None:
         {"rho": 1.5},
         {"rho": math.nan},
         {"ants": 0},
+        {"ants": 2.5},
         {"iterations": -1},
+        {"iterations": 2.5},
     ],
 )
 def test_aco_invalid_params(params: dict[str, float]) -> None:

@@ -7,7 +7,16 @@ O(broj poteza · n), jer obrtanje dijela rute košta O(n).
 import math
 import random
 
-from tsp.core import EPS_IMPROVE, Instance, Tour, make_tour, shuffled, tour_length, trivial_tour
+from tsp.core import (
+    EPS_IMPROVE,
+    Instance,
+    Tour,
+    make_tour,
+    require_int,
+    shuffled,
+    tour_length,
+    trivial_tour,
+)
 
 
 def check_params(
@@ -18,8 +27,10 @@ def check_params(
         raise ValueError(f"t0_factor mora biti konačan i veći od 0, a zadato je {t0_factor}")
     if not 0 < cooling < 1:
         raise ValueError(f"cooling mora biti između 0 i 1 (bez granica), a zadato je {cooling}")
-    if moves_per_temp is not None and moves_per_temp < 1:
-        raise ValueError(f"moves_per_temp mora biti najmanje 1, a zadato je {moves_per_temp}")
+    if moves_per_temp is not None:
+        require_int("moves_per_temp", moves_per_temp)
+        if moves_per_temp < 1:
+            raise ValueError(f"moves_per_temp mora biti najmanje 1, a zadato je {moves_per_temp}")
     if not 0 < t_end_factor < 1:
         raise ValueError(
             f"t_end_factor mora biti između 0 i 1 (bez granica), a zadato je {t_end_factor}"

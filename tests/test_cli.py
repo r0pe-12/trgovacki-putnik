@@ -65,6 +65,20 @@ def test_cli_bad_param_value() -> None:
     assert "Traceback" not in result.stderr
 
 
+def test_cli_fractional_count_param() -> None:
+    for algo, param in (
+        ("ant_colony", "ants=2.5"),
+        ("ant_colony", "iterations=2.5"),
+        ("simulated_annealing", "moves_per_temp=2.5"),
+        ("nearest_neighbor", "start=1.5"),
+    ):
+        for extra in ((), ("--trace",)):
+            result = run_cli("--algo", algo, "--n", "8", "--param", param, *extra)
+            assert result.returncode == 2
+            assert "cijeli broj" in result.stderr
+            assert result.stdout == ""
+
+
 def test_cli_non_numeric_param() -> None:
     result = run_cli("--algo", "simulated_annealing", "--n", "8", "--param", "cooling=brzo")
     assert result.returncode == 2

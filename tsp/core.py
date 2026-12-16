@@ -145,6 +145,13 @@ def random_instance(n: int, seed: int, metric: Metric = "euclid") -> Instance:
     return Instance.from_points(points, metric)
 
 
+def require_int(name: str, value: object) -> None:
+    """Odbija vrijednost parametra koja nije cijeli broj (npr. 2.5 iz komandne linije)."""
+    if not isinstance(value, int):
+        # Neispravan parametar je po ugovoru uvijek ValueError, pa i kad je pogrešnog tipa.
+        raise ValueError(f"{name} mora biti cijeli broj, a zadato je {value!r}")  # noqa: TRY004
+
+
 def shuffled[T](items: Sequence[T], rng: random.Random) -> list[T]:
     """Vraća izmiješanu kopiju niza (Fisher-Yates); koristi samo rng.random()."""
     result = list(items)

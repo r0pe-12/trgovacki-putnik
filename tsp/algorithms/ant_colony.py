@@ -9,7 +9,16 @@ import math
 import random
 
 from tsp.algorithms.nearest_neighbor import nearest_neighbor_order
-from tsp.core import EPS_DIST, EPS_IMPROVE, Instance, Tour, make_tour, tour_length, trivial_tour
+from tsp.core import (
+    EPS_DIST,
+    EPS_IMPROVE,
+    Instance,
+    Tour,
+    make_tour,
+    require_int,
+    tour_length,
+    trivial_tour,
+)
 
 
 def check_params(
@@ -20,8 +29,11 @@ def check_params(
     distance_weight: float,
 ) -> None:
     """Odbija parametre uz koje kolonija ne bi imala smisla."""
-    if ants is not None and ants < 1:
-        raise ValueError(f"ants mora biti najmanje 1, a zadato je {ants}")
+    if ants is not None:
+        require_int("ants", ants)
+        if ants < 1:
+            raise ValueError(f"ants mora biti najmanje 1, a zadato je {ants}")
+    require_int("iterations", iterations)
     if iterations < 0:
         raise ValueError(f"iterations ne smije biti negativno, a zadato je {iterations}")
     if not 0 < rho <= 1:

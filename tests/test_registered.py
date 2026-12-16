@@ -48,7 +48,8 @@ def test_nn_tie_prefers_smaller_index() -> None:
 
 def test_nn_bad_start() -> None:
     inst = random_instance(6, 1)
-    for start in (-1, inst.n):
+    # Necijeli broj se odbija odmah, a ne greškom tipa usred algoritma.
+    for start in (-1, inst.n, 1.5):
         with pytest.raises(ValueError):
             nearest_neighbor.solve(inst, start=start)
         with pytest.raises(ValueError):
