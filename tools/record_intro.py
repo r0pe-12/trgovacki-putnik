@@ -18,8 +18,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from tsp.core import Instance, shuffled, tour_length  # noqa: E402
-from tsp.trace import two_opt  # noqa: E402
+from tsp.core import Instance, shuffled, tour_length
+from tsp.trace import two_opt
 
 OUT = ROOT / "web" / "data" / "intro-steps.json"
 CITIES = 64

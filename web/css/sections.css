@@ -968,3 +968,328 @@
   font-size: 12px;
   color: var(--text-3);
 }
+
+/* ── Uvod i Kraj: platno preko sekcije, kartuša i očitavanje rute ─────────── */
+.hero {
+  position: relative;
+  min-height: 900px;
+  overflow: hidden;
+}
+.route-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+/* Kolona stranice preko platna; kartuša i očitavanje se postavljaju u njoj. */
+.hero-inner {
+  position: absolute;
+  inset: 0;
+  max-width: var(--page-max);
+  margin: 0 auto;
+  pointer-events: none;
+}
+.hero-inner > * {
+  pointer-events: auto;
+}
+.cartouche {
+  position: absolute;
+  left: var(--page-pad);
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+.hero-card {
+  bottom: 70px;
+  width: 880px;
+  /* Na užem prozoru kartuša ostavlja mjesto očitavanju (312 px) desno. */
+  max-width: calc(100% - 2 * var(--page-pad) - 312px - var(--s-6));
+  padding: 36px 40px;
+}
+.hero-title,
+.outro-title {
+  /* Kao u dizajnu: bez optičke veličine, pa su potezi puniji i na velikom slogu. */
+  font-optical-sizing: none;
+  font-variation-settings: "SOFT" 0, "WONK" 0;
+}
+.hero-title {
+  margin-top: var(--s-6);
+  font-family: var(--font-display);
+  font-size: min(100px, 7vw);
+  font-weight: 500;
+  letter-spacing: -2.5px;
+  line-height: 1.05;
+  color: var(--text);
+}
+.hero-lead {
+  max-width: 640px;
+  margin-top: var(--s-4);
+  font-size: 18px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+.hero-actions {
+  display: flex;
+  gap: var(--s-3);
+  margin-top: var(--s-6);
+}
+.hero-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-6);
+  margin-top: var(--s-6);
+  padding-top: var(--s-6);
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--text-2);
+}
+.hero-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+.route-readout {
+  position: absolute;
+  right: var(--page-pad);
+  bottom: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  width: 312px;
+  margin: 0;
+  padding: var(--s-4);
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+.route-readout > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-4);
+}
+.route-readout dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  white-space: nowrap;
+}
+.outro-stage {
+  min-height: 680px;
+}
+.outro-card {
+  top: 72px;
+  width: 500px;
+  padding: var(--s-4) var(--s-4) var(--s-4) 0;
+  border: 0;
+}
+.outro-title {
+  margin-top: var(--s-6);
+  font-family: var(--font-display);
+  font-size: 52px;
+  font-weight: 500;
+  letter-spacing: -1.2px;
+  line-height: 1.05;
+  color: var(--text);
+}
+.outro-lead {
+  margin-top: var(--s-6);
+  font-size: 17px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+.outro-tools-title {
+  margin-top: var(--s-6);
+  padding-top: var(--s-6);
+  border-top: 1px solid var(--line);
+}
+.outro-tools {
+  margin-top: var(--s-2);
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-2);
+}
+.outro-lit {
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: var(--s-8) var(--page-pad) var(--s-16);
+}
+.outro-lit .source-list {
+  max-width: 880px;
+  margin-top: var(--s-3);
+}
+
+/* ── Problem ──────────────────────────────────────────────────────────────── */
+.problem-top {
+  display: grid;
+  grid-template-columns: 520px minmax(0, 1fr);
+  gap: var(--s-16);
+  align-items: start;
+}
+.problem-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-6);
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+.problem-lede {
+  font-size: 18px;
+  color: var(--text);
+}
+.school {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--s-4);
+  height: 250px;
+}
+.school-svg {
+  width: 100%;
+  height: 100%;
+}
+.school-edge {
+  stroke: var(--text);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+.school-svg.is-drawn .school-edge {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 150ms linear;
+}
+.school-svg.is-instant .school-edge {
+  transition: none;
+}
+.school-city {
+  fill: var(--text);
+}
+.school-label {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  fill: var(--text);
+}
+.school-facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  min-width: 150px;
+  padding-top: var(--s-3);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--text);
+}
+.school-order {
+  letter-spacing: 3px;
+  color: var(--text-2);
+}
+.problem-count {
+  min-width: 0;
+}
+.route-count {
+  display: flex;
+  align-items: center;
+  height: 132px;
+  font-family: var(--font-mono);
+  font-size: 112px;
+  font-weight: 500;
+  letter-spacing: -0.0357em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--text);
+}
+.problem-slider {
+  display: flex;
+  align-items: center;
+  gap: var(--s-8);
+  margin: var(--s-2) 0 var(--s-8);
+}
+.problem-slider .slider input[type="range"] {
+  width: 300px;
+}
+.problem-slider .slider-value {
+  min-width: 2ch;
+}
+.problem-range {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-3);
+}
+.ladder th:first-child,
+.ladder td:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+.ladder th:last-child {
+  width: 52%;
+}
+.ladder td.num {
+  font-size: 14px;
+  color: var(--text-2);
+}
+.ladder-track {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding-right: 28px;
+}
+.ladder-bar {
+  flex: none;
+  height: 5px;
+  background: var(--text-3);
+}
+.ladder-digits {
+  margin-right: -28px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-3);
+}
+.ladder tbody tr:hover,
+.ladder tr.is-highlighted {
+  background: transparent;
+}
+.ladder tr.is-highlighted td.num {
+  font-weight: 600;
+  color: var(--text);
+}
+.ladder tr.is-highlighted .ladder-bar {
+  background: var(--text);
+}
+.problem-note {
+  margin-top: var(--s-6);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+.problem-apps {
+  margin-top: var(--s-12);
+  padding-top: var(--s-8);
+  border-top: 1px solid var(--line);
+}
+.problem-purpose {
+  max-width: 880px;
+  margin-bottom: var(--s-8);
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+.problem-apps-list {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--s-6);
+  margin-top: var(--s-4);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+.problem-apps-list h3 {
+  margin-bottom: var(--s-2);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}

@@ -4,21 +4,24 @@ import { loadContent } from "./content.js";
 import { createEngine } from "./engine/bridge.js";
 import { motion } from "./motion.js";
 import * as charts from "./sections/charts.js";
+import * as intro from "./sections/intro.js";
 import * as lab from "./sections/lab.js";
 import * as map from "./sections/map.js";
+import * as outro from "./sections/outro.js";
+import * as problem from "./sections/problem.js";
 import { createStore } from "./store.js";
 import { initTheme } from "./theme.js";
 
 // [id sekcije, modul sa mount(el, app)]. Kasniji zadaci dopunjuju po jedan red;
 // sekcija bez modula ostaje prazna.
 const SECTIONS = [
-  ["uvod", null],
-  ["problem", null],
+  ["uvod", intro],
+  ["problem", problem],
   ["laboratorija", lab],
   ["trka", null],
   ["mjerenja", charts],
   ["mapa", map],
-  ["kraj", null],
+  ["kraj", outro],
 ];
 
 async function loadJson(url) {
