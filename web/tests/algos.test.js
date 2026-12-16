@@ -4,6 +4,8 @@ import { test } from "node:test";
 
 import { euclid, labelList } from "../js/render/algos/common.js";
 import { MODULES, moduleFor } from "../js/render/algos/index.js";
+import { badgeSize, obstacles, overlapArea } from "../js/render/labels.js";
+import { fitView, makeTransform } from "../js/render/transform.js";
 import { createFakeStage } from "./helpers/fake-stage.js";
 
 const DIR = new URL("./fixtures/steps/", import.meta.url);
@@ -230,7 +232,9 @@ test("held_karp_school_table", () => {
   });
   assert.equal(checked, 32);
   assert.equal(state.table.size, 32);
-  assert.equal(cell(module, state, "RIJEŠENA STANJA").value, "32 / 32");
+  const solved = cell(module, state, "RIJEŠENA STANJA");
+  assert.equal(solved.value, "32");
+  assert.equal(solved.note, "od 32");
   assert.equal(cell(module, state, "DUŽINA RUTE").value, "20,58");
 });
 
@@ -254,7 +258,7 @@ test("branch_and_bound_school_numbers", () => {
   const { module, state } = play(school("branch_and_bound"));
   const nodes = cell(module, state, "PROŠIRENI ČVOROVI");
   assert.equal(nodes.value, "28");
-  assert.equal(nodes.note, "puna pretraga: 64");
+  assert.equal(nodes.note, "od 64");
   assert.equal(cell(module, state, "ODSJEČENE GRANE").value, "15");
   assert.ok(Math.abs(state.best.length - 20.58) < 0.005);
   assert.equal(cell(module, state, "NAJBOLJA DO SADA").value, "20,58");
@@ -342,6 +346,191 @@ test("ant_colony_matrix_and_iterations", () => {
   });
   assert.equal(cell(module, state, "ITERACIJA").value, "5 / 5");
   assert.equal(cell(module, state, "NAJBOLJA DUŽINA").value, "20,58");
+});
+
+// ── Dorada laboratorije ──────────────────────────────────────────────────────
+const circle = (n) =>
+  Array.from({ length: n }, (_, i) => [Math.cos((2 * Math.PI * i) / n), Math.sin((2 * Math.PI * i) / n)]);
+function circleCtx(n) {
+  const points = circle(n);
+  return {
+    n, points, labels: points.map((_, i) => String(i)), metric: "euclid", params: {},
+    compact: false, initialOrder: null, dist: euclid(points),
+  };
+}
+// Na širini 1280 u ćeliju statistike staje 10 znakova punom veličinom slova.
+const STAT_CHARS = 10;
+
+test("stat_values_stay_short_enough_for_one_line", () => {
+  for (const fixture of FIXTURES) {
+    const module = MODULES[fixture.algo];
+    play(fixture, {
+      each: (state, step) => {
+        for (const c of module.stats(state)) {
+          assert.ok(c.value.length <= STAT_CHARS, `${fixture.name} ${step.type} ${c.label}: ${c.value}`);
+        }
+      },
+    });
+  }
+  // Held-Karp sa 19 gradova: 2 359 296 stanja.
+  const hk = moduleFor("held_karp");
+  const state = hk.init(circleCtx(19));
+  hk.apply(state, { type: "subset", line: "L5", work: 21233665, states: 2359296, mask: (1 << 19) - 1, end: 18, cost: 6.25 });
+  const solved = hk.stats(state).find((c) => c.label === "RIJEŠENA STANJA");
+  assert.equal(solved.value, "2\u00a0359\u00a0296");
+  assert.equal(solved.note, "od 2\u00a0359\u00a0296");
+  for (const c of hk.stats(state)) assert.ok(c.value.length <= STAT_CHARS, `${c.label}: ${c.value}`);
+  // Kaljenje: trenutna i najbolja dužina nisu u istoj vrijednosti.
+  const sa = moduleFor("simulated_annealing");
+  const annealing = play(fixtureOf("simulated_annealing.r12")).state;
+  const current = sa.stats(annealing).find((c) => c.label === "TRENUTNA DUŽINA");
+  assert.ok(current, "nema ćelije TRENUTNA DUŽINA");
+  assert.ok(!current.value.includes("/"), current.value);
+  assert.match(current.note, /^najbolja \d/);
+});
+
+test("branch_and_bound_explains_a_search_that_expanded_nothing", () => {
+  // Krug: ruta najbližeg susjeda je najkraća, pa se sve grane iz grada 0 odsijeku odmah.
+  const module = moduleFor("branch_and_bound");
+  const state = module.init(circleCtx(12));
+  const order = Array.from({ length: 12 }, (_, i) => i);
+  const done = { type: "done", line: "L12", work: 474, nodes: 0, pruned: 11, order, length: state.seed.length };
+  module.apply(state, done);
+  const text = module.describe(state, done);
+  assert.ok(!/Proširio sam 0|\b0 od\b|100,0/.test(text.detail), text.detail);
+  assert.match(text.detail, /nijedan čvor/i);
+  assert.match(text.detail, /svih 11 grana iz grada 0/);
+  assert.match(text.detail, /najbližeg susjeda/);
+  assert.match(text.detail, /108\u00a0505\u00a0111/);
+  // Staje u četiri reda opisa koraka.
+  assert.ok(text.detail.length <= 215, `${text.detail.length}: ${text.detail}`);
+  assert.equal(cell(module, state, "PRESKOČENO").value, "100\u00a0%");
+  assert.equal(cell(module, state, "PROŠIRENI ČVOROVI").value, "0");
+});
+
+test("branch_and_bound_does_not_round_a_partial_search_to_everything", () => {
+  const module = moduleFor("branch_and_bound");
+  const state = module.init(circleCtx(12));
+  const order = Array.from({ length: 12 }, (_, i) => i);
+  const done = { type: "done", line: "L12", work: 5000, nodes: 137, pruned: 420, order, length: 6 };
+  module.apply(state, done);
+  const text = module.describe(state, done);
+  assert.ok(!text.detail.includes("100,0"), text.detail);
+  assert.match(text.detail, /proširio sam 137/);
+  assert.match(text.detail, /više od 99,9\u00a0%/);
+  assert.equal(cell(module, state, "PRESKOČENO").value, "> 99,9\u00a0%");
+  // Kad udio nije na ivici, ispis je običan.
+  const school = play(fixtureOf("branch_and_bound.school"));
+  assert.equal(cell(school.module, school.state, "PRESKOČENO").value, "56,3\u00a0%");
+  assert.match(school.module.describe(school.state, school.state.step).detail, /preskočilo 56,3\u00a0%/);
+});
+
+test("stat_labels_fit_one_line", () => {
+  // 138 px na širini 1280: 17 znakova natpisa od 11 px sa razmakom 1,2 px.
+  for (const fixture of FIXTURES) {
+    const module = MODULES[fixture.algo];
+    const { state } = play(fixture);
+    for (const c of module.stats(state)) assert.ok(c.label.length <= 17, `${fixture.algo}: ${c.label}`);
+  }
+});
+
+test("badges_of_two_opt_and_branch_and_bound_do_not_cover_cities", () => {
+  const [width, height] = [848, 540];
+  for (const name of ["two_opt.r12", "branch_and_bound.r12", "two_opt.school", "branch_and_bound.school"]) {
+    const fixture = fixtureOf(name);
+    const module = MODULES[fixture.algo];
+    const { toScreen, toWorld } = makeTransform(fitView(fixture.points, width / height, 0.18), width, height, 28);
+    const screens = fixture.points.map(([x, y]) => toScreen(x, y));
+    const big = name.endsWith("school");
+    const avoid = obstacles(screens, fixture.labels, { big });
+    let badges = 0;
+    let covered = 0;
+    play(fixture, {
+      each: (state) => {
+        const stage = createFakeStage({ width, height });
+        stage.toScreen = toScreen;
+        stage.toWorld = toWorld;
+        stage.bigLabels = big;
+        module.draw(stage, state, { t: 1, instant: true });
+        for (const [kind, anchor, text] of stage.calls) {
+          if (kind !== "badge") continue;
+          assert.ok(Array.isArray(anchor), `${name}: značka bez izračunatog mjesta`);
+          badges += 1;
+          const [w, h] = badgeSize(text);
+          const rect = [anchor[0] - w / 2, anchor[1] - h / 2, anchor[0] + w / 2, anchor[1] + h / 2];
+          if (avoid.some((other) => overlapArea(rect, other) > 0)) covered += 1;
+        }
+      },
+    });
+    assert.ok(badges > 0, name);
+    assert.equal(covered, 0, `${name}: ${covered} od ${badges} znački prekriva grad ili oznaku`);
+  }
+});
+
+test("stat_notes_stay_short", () => {
+  // Napomena od 24 znaka staje u jedan red na 1440 px i u najviše dva na 1280 px.
+  for (const fixture of FIXTURES) {
+    const module = MODULES[fixture.algo];
+    play(fixture, {
+      each: (state, step) => {
+        for (const c of module.stats(state)) {
+          assert.ok(c.note.length <= 24, `${fixture.name} ${step.type} ${c.label}: ${c.note}`);
+        }
+      },
+    });
+  }
+});
+
+test("two_opt_names_the_number_of_swaps_in_words_that_agree", () => {
+  const module = moduleFor("two_opt");
+  const fixture = fixtureOf("two_opt.school");
+  const last = fixture.steps.at(-1);
+  const tail = (swaps) => {
+    const state = module.init(makeCtx(fixture));
+    const step = { ...last, swaps };
+    module.apply(state, step);
+    return module.describe(state, step).detail;
+  };
+  assert.match(tail(1), /Jedna zamjena ju je skratila za 19,2\u00a0%/);
+  assert.match(tail(2), /Dvije zamjene su je skratile za/);
+  assert.match(tail(3), /3 zamjene su je skratile za/);
+  assert.match(tail(5), /5 zamjena ju je skratilo za/);
+  assert.match(tail(12), /12 zamjena ju je skratilo za/);
+  assert.match(tail(21), /21 zamjena ju je skratila za/);
+  assert.match(tail(22), /22 zamjene su je skratile za/);
+  for (const swaps of [1, 2, 3, 5, 21]) assert.ok(!/[()]/.test(tail(swaps).replace(/\(L\d+\)/g, "")), tail(swaps));
+});
+
+test("annealing_inset_moves_to_a_corner_without_cities", () => {
+  const module = moduleFor("simulated_annealing");
+  // Lažno platno: ekran = svijet × 100, veličina 848 × 540; umetak je 220 × 80.
+  const insetCorner = (points) => {
+    const ctx = {
+      n: points.length, points, labels: points.map((_, i) => String(i)), metric: "euclid", params: {},
+      compact: false, initialOrder: null, dist: euclid(points),
+    };
+    const state = module.init(ctx);
+    const order = points.map((_, i) => i);
+    for (let i = 1; i <= 3; i += 1) {
+      module.apply(state, { type: "accept", line: "L8", work: i, moves: i, accepted: i, temperature: 1, delta: -0.1, order, length: 10 - i });
+    }
+    const stage = createFakeStage();
+    module.draw(stage, state, { t: 1, instant: true });
+    const box = stage.calls.find(([name, , options]) => name === "polygon" && options?.fill === "--bg");
+    return box[1][0].map((v) => Math.round(v * 100));
+  };
+  // Bez gradova u donjem desnom uglu umetak ostaje tamo.
+  assert.deepEqual(insetCorner([[1, 1], [2, 2], [3, 1], [1, 3]]), [612, 444]);
+  // Gradovi ispod umetka: seli se u gornji desni ugao, ispod natpisa platna.
+  assert.deepEqual(insetCorner([[7, 5], [8, 4.8], [1, 1], [2, 2]]), [612, 48]);
+  // Zauzeta oba desna ugla: gornji lijevi.
+  assert.deepEqual(insetCorner([[7, 5], [8, 4.8], [7, 1], [2, 2]]), [16, 48]);
+});
+
+test("ant_colony_legend_keeps_the_trails_next_to_the_final_route", () => {
+  const { module, state } = play(school("ant_colony"));
+  assert.deepEqual(module.legendFor(state).map((item) => item.style), ["faint", "route-final"]);
+  assert.equal(module.legendFor(module.init(makeCtx(school("ant_colony")))), null);
 });
 
 test("label_list_shortens_long_routes", () => {

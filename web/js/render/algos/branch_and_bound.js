@@ -1,8 +1,9 @@
 // Grananje i ograničavanje: pretraga u dubinu koja odsijeca grane čija donja
 // granica nije manja od najbolje poznate rute.
 
-import { formatInt, formatPercent } from "../../format.js";
+import { formatInt, formatPercent, plural } from "../../format.js";
 import {
+  badgePlacer,
   baseState,
   describeDone,
   describeStart,
@@ -55,6 +56,16 @@ function nearestNeighbor(ctx) {
 }
 
 const incumbent = (state) => state.best ?? state.seed;
+
+// Udio čvorova pune pretrage koji nisu prošireni. „100 %” stoji samo kad nije
+// proširen nijedan; udio koji bi se zaokružio na 100,0 piše se kao „> 99,9 %”.
+function skipped(state) {
+  const full = Number(state.full);
+  if (!(full > 0) || state.nodes <= 0) return { value: formatPercent(100, 0), words: "sve" };
+  const share = Math.max((1 - state.nodes / full) * 100, 0);
+  if (share >= 99.95) return { value: `> ${formatPercent(99.9)}`, words: `više od ${formatPercent(99.9)}` };
+  return { value: formatPercent(share), words: formatPercent(share) };
+}
 
 export default {
   name: "branch_and_bound",
@@ -125,11 +136,27 @@ export default {
         detail: "Ona je sada najbolja do sada, pa će se od ovog trenutka odsijecati više grana (L5).",
       };
     }
-    const skipped = state.full > 0n ? (1 - state.nodes / Number(state.full)) * 100 : 0;
+    const all = `${formatInt(state.full)} ${plural(state.full, "čvor", "čvora", "čvorova")}`;
+    if (state.nodes === 0) {
+      // Sve grane iz polaznog grada su odsječene: početna ruta je već najkraća.
+      const branches = state.n - 1;
+      const from = `iz grada ${label(state, 0)}`;
+      const cut = plural(
+        branches,
+        `svih ${formatInt(branches)} grana ${from} odsječeno je`,
+        `sve ${formatInt(branches)} grane ${from} odsječene su`,
+        `svih ${formatInt(branches)} grana ${from} odsječeno je`,
+      );
+      return describeDone(state, {
+        exact: true,
+        line: "L12",
+        tail: `Nisam proširio nijedan čvor: ${cut} odmah, jer im donja granica nije manja od rute najbližeg susjeda. Zato je ta ruta i najkraća. Puna pretraga ima ${all}.`,
+      });
+    }
     return describeDone(state, {
       exact: true,
       line: "L12",
-      tail: `Proširio sam ${formatInt(state.nodes)} od ${formatInt(state.full)} čvorova pune pretrage; odsijecanje je preskočilo ${formatPercent(Math.max(skipped, 0))}.`,
+      tail: `Puna pretraga ima ${all}, a proširio sam ${formatInt(state.nodes)}; odsijecanje je preskočilo ${skipped(state).words}.`,
     });
   },
 
@@ -141,25 +168,23 @@ export default {
   },
 
   stats(state) {
-    const full = Number(state.full);
-    const skipped = full > 0 && state.step ? Math.max((1 - state.nodes / full) * 100, 0) : 0;
     const best = incumbent(state);
     return [
       {
         label: "PROŠIRENI ČVOROVI",
         value: formatInt(state.nodes),
-        note: `puna pretraga: ${formatInt(state.full)}`,
+        note: `od ${formatInt(state.full)}`,
       },
       { label: "ODSJEČENE GRANE", value: formatInt(state.pruned), note: "" },
       {
         label: "PRESKOČENO",
-        value: state.step ? formatPercent(skipped) : "–",
-        note: "u odnosu na grubu silu",
+        value: state.step && !(state.done && state.work === 0) ? skipped(state).value : "–",
+        note: "čvorova pune pretrage",
       },
       {
         label: "NAJBOLJA DO SADA",
         value: len(state, best.length),
-        note: state.best ? "" : "ruta najbližeg susjeda",
+        note: state.best ? "" : "najbliži susjed",
       },
     ];
   },
@@ -196,14 +221,16 @@ export default {
     stage.route(path, "accent", { closed: false });
     if (type === "prune") {
       const cut = state.prunedEdges.at(-1)[1];
+      drawCities(stage, state, { rings: [cut] });
       if (!compact) {
-        stage.badge(
-          cut,
+        // Značka stoji ispod grada do kog grana vodi, pomjerena ako bi prekrila drugi grad.
+        const [x, y] = stage.toScreen(points[cut][0], points[cut][1]);
+        badgePlacer(stage, state)(
+          [x, y + 30],
           `granica ${len(state, state.step.bound)} ≥ ${len(state, state.step.best_length)}`,
           "accent",
         );
       }
-      drawCities(stage, state, { rings: [cut] });
       return;
     }
     drawCities(stage, state);

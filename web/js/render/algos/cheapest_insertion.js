@@ -109,9 +109,9 @@ export default {
         note: "",
       },
       {
-        label: "POSLJEDNJE POVEĆANJE",
+        label: "POVEĆANJE",
         value: state.lastIncrease === null ? "–" : len(state, state.lastIncrease),
-        note: "",
+        note: state.lastIncrease === null ? "" : "posljednjim umetanjem",
       },
       { label: "RAD", value: formatInt(state.work), note: WORK_NOTE },
     ];

@@ -32,7 +32,8 @@ export function formatLength(x, metric) {
 export function formatPercent(x, decimals = 1, { sign = false } = {}) {
   const text = formatNum(x, decimals);
   const positive = x > 0 && Number(x.toFixed(decimals)) !== 0;
-  return `${sign && positive ? "+" : ""}${text} %`;
+  // Razmak ispred % se ne lomi, da znak ne pređe sam u novi red.
+  return `${sign && positive ? "+" : ""}${text}${NBSP}%`;
 }
 
 export function formatMs(ms) {

@@ -36,6 +36,12 @@ export default {
     { style: "accent", label: "Najbolja ruta do sada" },
   ],
 
+  // Na kraju tragovi feromona ostaju na platnu ispod nađene rute.
+  legendFor(state) {
+    if (!state.done || !state.pheromone) return null;
+    return [this.legend[0], { style: "route-final", label: "Nađena ruta" }];
+  },
+
   init(ctx) {
     return {
       ...baseState(ctx),
@@ -107,7 +113,7 @@ export default {
       {
         label: "RUTA ITERACIJE",
         value: state.iterLength === null ? "–" : len(state, state.iterLength),
-        note: state.iterLength === null ? "" : "najkraća u posljednjoj iteraciji",
+        note: state.iterLength === null ? "" : "najkraća",
       },
       { label: "RAD", value: formatInt(state.work), note: WORK_NOTE },
     ];

@@ -1,8 +1,9 @@
 // 2-opt: traži par grana čija zamjena skraćuje rutu i obrće dio rute između njih.
 
-import { formatInt, formatPercent } from "../../format.js";
+import { formatInt, formatPercent, plural } from "../../format.js";
 import {
   WORK_NOTE,
+  badgePlacer,
   baseState,
   describeDone,
   describeStart,
@@ -16,7 +17,16 @@ import {
   track,
 } from "./common.js";
 
-const BADGE_OFFSET = 96; // koliko je značka Δ odmaknuta od para grana, u px
+// „Jedna zamjena ju je skratila”, „Dvije zamjene su je skratile”, „5 zamjena ju je skratilo”.
+function swapsShortened(swaps) {
+  const count = swaps === 1 ? "Jedna" : swaps === 2 ? "Dvije" : formatInt(swaps);
+  return plural(
+    swaps,
+    `${count} zamjena ju je skratila`,
+    `${count} zamjene su je skratile`,
+    `${count} zamjena ju je skratilo`,
+  );
+}
 
 function startOrder(ctx) {
   if (Array.isArray(ctx.params?.initial)) return [...ctx.params.initial];
@@ -24,8 +34,8 @@ function startOrder(ctx) {
   return Array.from({ length: ctx.n }, (_, i) => i);
 }
 
-// Mjesto značke: oko sredine četiri grada, na strani gdje je najdalje od svih gradova.
-function badgeAnchor(stage, points, cities) {
+// Željeno mjesto značke Δ: sredina četiri grada čije se grane provjeravaju.
+function centre(stage, points, cities) {
   let x = 0;
   let y = 0;
   for (const city of cities) {
@@ -33,25 +43,7 @@ function badgeAnchor(stage, points, cities) {
     x += px / cities.length;
     y += py / cities.length;
   }
-  const screens = points.map(([wx, wy]) => stage.toScreen(wx, wy));
-  let best = [x, y + BADGE_OFFSET];
-  let bestScore = -Infinity;
-  for (let k = 0; k < 8; k += 1) {
-    const angle = (k * Math.PI) / 4;
-    const cx = x + Math.cos(angle) * BADGE_OFFSET * 1.3;
-    const cy = y + Math.sin(angle) * BADGE_OFFSET;
-    let score = 120;
-    for (const [px, py] of screens) {
-      // Značka je šira nego viša, pa se vodoravna udaljenost računa blaže.
-      score = Math.min(score, Math.hypot((px - cx) * 0.55, py - cy));
-    }
-    if (cx < 70 || cx > stage.width - 70 || cy < 60 || cy > stage.height - 60) score -= 200;
-    if (score > bestScore) {
-      bestScore = score;
-      best = [cx, cy];
-    }
-  }
-  return best;
+  return [x, y];
 }
 
 export default {
@@ -144,7 +136,7 @@ export default {
       line: "L9",
       tail:
         state.swaps > 0
-          ? `Početna ruta je bila duga ${len(state, state.initialLength)}. Zamjene (${formatInt(state.swaps)}) su je skratile za ${formatPercent(saved)}.`
+          ? `Početna ruta je bila duga ${len(state, state.initialLength)}. ${swapsShortened(state.swaps)} za ${formatPercent(saved)}.`
           : `Početna ruta je već bila takva da je nijedna zamjena dvije grane ne skraćuje.`,
     });
   },
@@ -200,10 +192,9 @@ export default {
       stage.route(state.order, "route");
       stage.edges([[a, c], [b, d]], "accent-dashed");
       stage.edges([[a, b], [c, d]], "accent-thick");
-      if (!compact) {
-        stage.badge(badgeAnchor(stage, points, ends), `Δ = ${len(state, state.delta)}`, "accent");
-      }
       drawCities(stage, state, { rings: ends });
+      // Značka stoji što bliže paru grana, a da ne prekrije grad ni njegovu oznaku.
+      if (!compact) badgePlacer(stage, state)(centre(stage, points, ends), `Δ = ${len(state, state.delta)}`, "accent");
       return;
     }
     // swap: ruta bez dvije nove grane, a one nastaju pomjeranjem krajeva starih.

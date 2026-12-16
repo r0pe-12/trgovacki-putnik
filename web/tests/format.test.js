@@ -38,11 +38,12 @@ test("formatLength picks decimals by size and metric", () => {
 });
 
 test("formatPercent", () => {
-  assert.equal(formatPercent(5.34, 1, { sign: true }), "+5,3 %");
-  assert.equal(formatPercent(5.34), "5,3 %");
-  assert.equal(formatPercent(-2.5, 1, { sign: true }), `${MINUS}2,5 %`);
-  assert.equal(formatPercent(0, 1, { sign: true }), "0,0 %");
-  assert.equal(formatPercent(12, 0), "12 %");
+  // Razmak ispred znaka % se ne lomi: broj i znak ostaju u istom redu.
+  assert.equal(formatPercent(5.34, 1, { sign: true }), "+5,3\u00a0%");
+  assert.equal(formatPercent(5.34), "5,3\u00a0%");
+  assert.equal(formatPercent(-2.5, 1, { sign: true }), `${MINUS}2,5\u00a0%`);
+  assert.equal(formatPercent(0, 1, { sign: true }), "0,0\u00a0%");
+  assert.equal(formatPercent(12, 0), "12\u00a0%");
 });
 
 test("formatMs", () => {

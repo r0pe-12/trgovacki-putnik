@@ -111,7 +111,7 @@ export default {
       {
         label: "DUŽINA PUTA",
         value: len(state, length),
-        note: state.done ? "sa povratkom u polazni grad" : "bez povratka",
+        note: state.done ? "sa povratkom u polazni" : "bez povratka",
       },
       { label: "RAD", value: formatInt(state.work), note: WORK_NOTE },
     ];

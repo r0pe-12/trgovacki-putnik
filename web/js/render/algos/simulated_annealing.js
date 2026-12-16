@@ -15,7 +15,7 @@ import {
 } from "./common.js";
 
 const MAX_CURVE = 400; // najviše tačaka krive; kad se popuni, prorjeđuje se na pola
-const INSET = { width: 220, height: 80, margin: 16, pad: 8, thermo: 8, gap: 10 };
+const INSET = { width: 220, height: 80, margin: 16, top: 48, pad: 8, thermo: 8, gap: 10 };
 // Podrazumijevane vrijednosti paketa, kad ih sekcija ne zada.
 const T0_FACTOR = 1;
 const T_END_FACTOR = 0.001;
@@ -67,12 +67,35 @@ function level(state) {
   return Math.min(Math.max(share, 0), 1);
 }
 
-// Umetak dolje desno: kriva trenutne i najbolje dužine i termometar.
+// Gornji lijevi ugao umetka: dolje desno, osim kad su tamo gradovi; tada ugao sa
+// najmanje gradova (gore desno ili gore lijevo, ispod natpisa platna; dolje
+// lijevo je legenda). Zavisi samo od gradova, pa se tokom pokretanja ne seli.
+function insetCorner(stage, state) {
+  const { width, height, margin, top: under } = INSET;
+  const right = stage.width - margin - width;
+  const corners = [[right, stage.height - margin - height], [right, under], [margin, under]];
+  let best = corners[0];
+  let fewest = Infinity;
+  for (const corner of corners) {
+    let inside = 0;
+    for (const [wx, wy] of state.ctx.points) {
+      const [x, y] = stage.toScreen(wx, wy);
+      // Uz ivicu umetka se računa i oznaka grada.
+      if (x > corner[0] - 24 && x < corner[0] + width + 8 && y > corner[1] - 8 && y < corner[1] + height + 16) inside += 1;
+    }
+    if (inside < fewest) {
+      fewest = inside;
+      best = corner;
+    }
+  }
+  return best;
+}
+
+// Umetak: kriva trenutne i najbolje dužine i termometar.
 function drawInset(stage, state) {
   const { width, height, margin, pad, thermo, gap } = INSET;
   if (stage.width < width + 2 * margin || stage.height < height + 2 * margin) return;
-  const left = stage.width - margin - width;
-  const top = stage.height - margin - height;
+  const [left, top] = insetCorner(stage, state);
   const world = (px, py) => stage.toWorld(px, py);
   const box = (x0, y0, x1, y1) => [world(x0, y0), world(x1, y0), world(x1, y1), world(x0, y1)];
   stage.polygon(box(left, top, left + width, top + height), { fill: "--bg", stroke: "--line" });
@@ -220,7 +243,7 @@ export default {
         value: state.temperature === null ? "–" : temp(state.temperature),
         note: state.tMax > 0 ? `početna ${temp(state.tMax)}` : "",
       },
-      { label: "TRENUTNA / NAJBOLJA", value: `${current} / ${best}`, note: "" },
+      { label: "TRENUTNA DUŽINA", value: current, note: state.best ? `najbolja ${best}` : "" },
       {
         label: "POTEZI",
         value: formatInt(state.moves),
