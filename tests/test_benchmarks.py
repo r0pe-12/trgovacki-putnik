@@ -202,8 +202,8 @@ def test_tuned_defaults_match_in_solve_and_steps() -> None:
         for key, parameter in solve.items():
             if parameter.default is not inspect.Parameter.empty:
                 assert steps[key].default == parameter.default, (info.name, key)
-    # Vrijednosti iz speca; podešavanje (benchmarks/tune.py) nije dalo razliku veću od šuma.
+    # Kolonija mrava: usvojeno podešavanjem (benchmarks/tune.py); kaljenje: vrijednosti iz speca.
     aco = inspect.signature(ALGORITHMS["ant_colony"].solve).parameters
-    assert (aco["distance_weight"].default, aco["rho"].default) == (3.0, 0.5)
+    assert (aco["distance_weight"].default, aco["rho"].default) == (5.0, 0.3)
     sa = inspect.signature(ALGORITHMS["simulated_annealing"].solve).parameters
     assert (sa["cooling"].default, sa["moves_per_temp"].default) == (0.98, None)
