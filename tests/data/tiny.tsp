@@ -1,0 +1,11 @@
+NAME : tiny
+COMMENT : pet tačaka za testove
+TYPE : TSP
+DIMENSION : 5
+EDGE_WEIGHT_TYPE : EUC_2D
+NODE_COORD_SECTION
+1 0 0
+2 3 4
+3 6 0
+4 3 -4
+5 1.5 2.5
