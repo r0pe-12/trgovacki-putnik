@@ -50,3 +50,9 @@ export function scalePos(work, maxExp) {
   if (!(work > 1)) return 0;
   return Math.min(1, Math.log10(work) / maxExp);
 }
+
+// „Do kraja”: položaj kazaljke (log rada) dok skače sa trenutnog rada na kraj skale; t ide 0..1.
+export function needleJump(fromLog, maxExp, t) {
+  const from = Math.min(fromLog, maxExp);
+  return from + (maxExp - from) * Math.min(1, Math.max(0, t));
+}

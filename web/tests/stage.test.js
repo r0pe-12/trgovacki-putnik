@@ -73,3 +73,17 @@ test("group_option_overrides_accent_for_one_line_only", () => {
   stage.route([0, 1, 2], "route", { group: "exact" });
   assert.deepEqual(strokes.map((s) => s.color), ["<--g-exact>", "<--g-local>", "<--text-2>"]);
 });
+
+test("final_grow_thickens_only_the_final_route", () => {
+  const { stage, strokes } = ready();
+  assert.equal(stage.finalGrow, 1);
+  for (const grow of [0, 0.5, 1, 7, Number.NaN]) {
+    stage.finalGrow = grow;
+    stage.route([0, 1, 2], "route-final");
+  }
+  stage.finalGrow = 0;
+  stage.route([0, 1, 2], "route");
+  stage.route([0, 1, 2], "accent-thick");
+  // Od debljine obične rute (1,5) do završne (2,5); ostali stilovi se ne mijenjaju.
+  assert.deepEqual(strokes.map((s) => s.width), [1.5, 2, 2.5, 2.5, 2.5, 1.5, 4]);
+});

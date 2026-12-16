@@ -17,6 +17,11 @@ const STYLES = {
   "muted-dashed": ["--text-3", 1.5, DASH],
   faint: ["--line", 1, null],
 };
+// Završna ruta se podeblja od debljine obične rute do svoje: grow ide 0..1.
+function finalWidth(grow) {
+  const t = Number.isFinite(grow) ? Math.min(1, Math.max(0, grow)) : 1;
+  return STYLES.route[1] + (STYLES["route-final"][1] - STYLES.route[1]) * t;
+}
 const COLOR_NAMES = ["--bg", "--surface", "--surface-2", "--line", "--text", "--text-2", "--text-3"];
 const MAX_LABELS = 60;
 const GRID_PX = 80;
@@ -52,7 +57,7 @@ export function createStage(canvas, { compact = false } = {}) {
   function pen(style, group = null) {
     const [name, lineWidth, dash] = STYLES[style] ?? STYLES.route;
     g.strokeStyle = (group && name === "accent" && cssVar(`--g-${group}`, canvas)) || color(name);
-    g.lineWidth = lineWidth;
+    g.lineWidth = style === "route-final" ? finalWidth(stage.finalGrow) : lineWidth;
     g.setLineDash(dash ?? []);
     g.lineCap = dash ? "butt" : "round";
     g.lineJoin = "round";
@@ -75,6 +80,7 @@ export function createStage(canvas, { compact = false } = {}) {
     compact,
     group: "local",
     bigLabels: false, // školski primjer: slova su veća
+    finalGrow: 1, // 0..1: koliko je završna ruta podebljana (trka je animira pri završetku)
     get width() {
       return width;
     },

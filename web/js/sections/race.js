@@ -3,7 +3,7 @@
 import { formatInt, formatLength, formatMs, formatNum, formatPercent, plural } from "../format.js";
 import { groupMark } from "../groups.js";
 import { canRun, exclusionMessage } from "../limits.js";
-import { RACE_SPEEDS, createRaceClock, scaleMaxExp, scalePos } from "../race-clock.js";
+import { RACE_SPEEDS, createRaceClock, needleJump, scaleMaxExp, scalePos } from "../race-clock.js";
 import { euclid } from "../render/algos/common.js";
 import { moduleFor } from "../render/algos/index.js";
 import { createStage } from "../render/stage.js";
@@ -17,6 +17,8 @@ const BATCH = 500;
 const DASH = "–";
 const ROLL_MS = 300;
 const ENTER_MS = 600; // ulaz u trku
+const FINISH_MS = 200; // ruta se podeblja kad algoritam završi
+const JUMP_MS = 300; // kazaljka skače na kraj poslije „Do kraja”
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 // Koraci sa početka bafera čiji je work ≤ zadatog; uklanja ih iz bafera.
@@ -132,6 +134,7 @@ export async function mount(el, app) {
   let hadExact = false;
   let progressText = "";
   let problem = "";
+  let jump = null; // { log, anim } dok kazaljka skače na kraj skale
 
   // ── Brojač, skala, kontrole ───────────────────────────────────────────────
   const workEl = h("p", { class: "race-work mono", text: "0" });
@@ -176,6 +179,7 @@ export async function mount(el, app) {
       off: null, // { title, detail, hint } kad ne učestvuje
       prepared: null, state: null, buffer: [], exhausted: false, fetching: false,
       final: null, // { order, length, work } kad završi
+      grow: null, // animacija podebljanja završne rute
       dirty: true,
     };
   });
@@ -215,7 +219,8 @@ export async function mount(el, app) {
   }
 
   function renderClock() {
-    const shown = status === "idle" || status === "preparing" ? 0 : Math.min(clock.work, 10 ** maxExp);
+    const work = jump ? 10 ** jump.log : clock.work;
+    const shown = status === "idle" || status === "preparing" ? 0 : Math.min(work, 10 ** maxExp);
     workEl.textContent = formatInt(Math.floor(shown));
     workEl.classList.toggle("is-long", workEl.textContent.length > 7);
     const pos = `${scalePos(shown, maxExp) * 100}%`;
@@ -352,8 +357,13 @@ export async function mount(el, app) {
   // Vraća na „nije pokrenuta”: otkazuje pokretanja i čita gradove iz laboratorije.
   function reset(message = "") {
     token += 1;
+    jump?.anim.cancel();
+    jump = null;
     for (const lane of lanes) {
       if (lane.prepared?.ok && !lane.final) lane.prepared.run.cancel();
+      lane.grow?.cancel();
+      lane.grow = null;
+      lane.stage.finalGrow = 1;
       Object.assign(lane, { prepared: null, state: null, buffer: [], exhausted: false, fetching: false, final: null, off: null });
     }
     const current = store.get();
@@ -448,6 +458,12 @@ export async function mount(el, app) {
   function finish(lane, final) {
     lane.final = final;
     renderLane(lane);
+    // Ruta se podeblja; „Do kraja” završava bez animacije.
+    lane.grow?.cancel();
+    lane.grow = motion.tween(final.instant ? 0 : FINISH_MS, (t) => {
+      lane.stage.finalGrow = t;
+      lane.dirty = true;
+    });
   }
 
   function finishAll() {
@@ -458,9 +474,17 @@ export async function mount(el, app) {
       lane.buffer = [];
       finish(lane, { order: lane.prepared.order, length: lane.prepared.length, work: lane.prepared.totalWork, instant: true });
     }
+    const mine = { log: Math.min(clock.logWork, maxExp), anim: null };
+    const from = mine.log;
     clock.finishAt(maxExp);
     status = "done";
-    renderClock();
+    jump?.anim.cancel();
+    jump = mine;
+    mine.anim = motion.tween(JUMP_MS, (t) => {
+      mine.log = needleJump(from, maxExp, t);
+      if (t >= 1 && jump === mine) jump = null;
+      renderClock();
+    });
     renderControls();
   }
 
@@ -490,7 +514,8 @@ export async function mount(el, app) {
       copy.alt = "";
       Object.assign(copy.style, {
         position: "fixed", left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px`, height: `${from.height}px`,
-        transformOrigin: "0 0", pointerEvents: "none", zIndex: "40", background: "var(--surface)", borderRadius: "var(--r-md)",
+        transformOrigin: "0 0", pointerEvents: "none", zIndex: "10", // ispod zaglavlja (20)
+        background: "var(--surface)", borderRadius: "var(--r-md)",
         willChange: "transform, opacity",
       });
       document.body.append(copy);

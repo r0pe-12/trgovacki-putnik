@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { EngineError } from "../js/engine/bridge.js";
-import { createRaceClock, RACE_SPEEDS, scaleMaxExp, scalePos } from "../js/race-clock.js";
+import { createRaceClock, needleJump, RACE_SPEEDS, scaleMaxExp, scalePos } from "../js/race-clock.js";
 import { prepare, takeUntil } from "../js/sections/race.js";
 
 test("clock_grows_tenfold_every_two_seconds", () => {
@@ -49,6 +49,16 @@ test("clock_holds_at_work_that_has_arrived", () => {
   assert.equal(clock.holdAt(0, before), true);
   assert.equal(clock.logWork, before);
   assert.equal(clock.holdAt(Infinity), false);
+});
+
+test("needle_jump_goes_from_current_work_to_the_end", () => {
+  assert.equal(needleJump(2, 6, 0), 2);
+  assert.equal(needleJump(2, 6, 0.5), 4);
+  assert.equal(needleJump(2, 6, 1), 6);
+  // t van opsega i sat koji je već na kraju: kazaljka ne ide nazad ni preko kraja.
+  assert.equal(needleJump(2, 6, 3), 6);
+  assert.equal(needleJump(2, 6, -1), 2);
+  assert.equal(needleJump(7, 6, 0.5), 6);
 });
 
 test("scale_max_exp_and_pos", () => {
