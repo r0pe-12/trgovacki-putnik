@@ -30,9 +30,10 @@ def refs(numbers: dict[str, int], ids: list[str]) -> str:
 
 def source_line(source: dict) -> str:
     parts = [source["authors"], f"„{source['title']}”", source["published"]]
-    text = ", ".join(p for p in parts if p)
+    # Izdanje se ponekad završava datumom sa tačkom; na kraju ostaje tačno jedna.
+    text = ", ".join(p for p in parts if p).rstrip(".") + "."
     if source.get("url"):
-        text += f". <{source['url']}>"
+        text += f" <{source['url']}>"
     day, month, year = source["accessed"][8:10], source["accessed"][5:7], source["accessed"][:4]
     return f"{text} (pročitano {int(day)}. {int(month)}. {year}.)"
 

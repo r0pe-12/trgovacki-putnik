@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { purposeFor, sourceNumber } from "../js/content.js";
+import { purposeFor, sourceHead, sourceNumber } from "../js/content.js";
 
 const content = JSON.parse(
   readFileSync(new URL("../data/primjene.json", import.meta.url), "utf8"),
@@ -42,4 +42,12 @@ test("every_algorithm_resolves", () => {
 
 test("unknown_algorithm_throws", () => {
   assert.throws(() => purposeFor(content, "bogo_sort"), /nepoznat algoritam/);
+});
+
+test("source_head_ends_with_exactly_one_period", () => {
+  // Podatak o izdanju se ponekad završava datumom sa tačkom („3. 10. 2025.”).
+  assert.equal(sourceHead({ authors: "A. B.", title: "Naslov", published: "Izdavač, 3. 10. 2025." }), "A. B., „Naslov”, Izdavač, 3. 10. 2025.");
+  assert.equal(sourceHead({ authors: "A. B.", title: "Naslov", published: "Izdavač, 2010" }), "A. B., „Naslov”, Izdavač, 2010.");
+  assert.equal(sourceHead({ authors: "", title: "Naslov", published: "" }), "„Naslov”.");
+  for (const source of content.sources) assert.ok(!sourceHead(source).includes(".."), source.id);
 });

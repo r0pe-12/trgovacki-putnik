@@ -20,7 +20,7 @@ export async function mount(section, app) {
   }
 
   const lead = el("p", "outro-lead");
-  const tail = "Sve što si vidio računa isti Python paket koji radi i u terminalu. Kod, testovi i mjerenja su u repozitoriju.";
+  const tail = "Sve što si vidio računa isti Python paket koji radi i u terminalu. Kod, testovi i mjerenja su u repozitorijumu.";
   if (data) {
     const count = data.swaps.length;
     lead.textContent = `Ovo je ruta sa početka stranice poslije ${formatInt(count)} ${plural(count, "zamjene", "zamjene", "zamjena")}: dužina je pala sa ${routeLengthText(data.initial_length)} na ${routeLengthText(data.final_length)}. ${tail}`;
@@ -45,7 +45,7 @@ export async function mount(section, app) {
     lead,
     actions,
     el("p", "eyebrow outro-tools-title", "Izvori i alati"),
-    el("p", "outro-tools", "Obris: Natural Earth. Gradovi: OpenStreetMap. Instance za mjerenje: TSPLIB. Python u browseru: Pyodide. Stranica radi i bez interneta, jer su Pyodide i fontovi u repozitoriju."));
+    el("p", "outro-tools", "Obris: Natural Earth. Gradovi: OpenStreetMap. Instance za mjerenje: TSPLIB. Python u browseru: Pyodide. Stranica radi i bez interneta, jer su Pyodide i fontovi u repozitorijumu."));
   const canvas = el("canvas", "route-canvas");
   canvas.setAttribute("aria-hidden", "true");
   const inner = el("div", "hero-inner", card);

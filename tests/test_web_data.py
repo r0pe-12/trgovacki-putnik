@@ -259,3 +259,9 @@ def test_intro_steps():
     solved = two_opt.solve(instance, initial=data["initial"])
     assert solved.length == pytest.approx(data["final_length"])
     assert 4.5 <= data["initial_length"] / data["final_length"] < 5.5
+
+
+def test_readme_sources_have_no_double_period():
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    block = readme.split("<!-- primjene:start -->")[1].split("<!-- primjene:end -->")[0]
+    assert ".." not in block, "izvor se završava dvjema tačkama"

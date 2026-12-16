@@ -59,6 +59,12 @@ function accessedLabel(iso) {
   return `${day}. ${month}. ${year}.`;
 }
 
+// Autori, naslov i izdanje jednog izvora, sa tačno jednom tačkom na kraju.
+export function sourceHead(source) {
+  const head = [source.authors, `„${source.title}”`, source.published].filter(Boolean).join(", ");
+  return `${head.replace(/\.+$/, "")}.`;
+}
+
 // <ol> svih izvora sa id="izvor-<id>" (koristi ga sekcija Kraj).
 export function renderSourceList(content) {
   const list = document.createElement("ol");
@@ -66,8 +72,7 @@ export function renderSourceList(content) {
   for (const source of content.sources) {
     const item = document.createElement("li");
     item.id = `izvor-${source.id}`;
-    const head = [source.authors, `„${source.title}”`, source.published].filter(Boolean).join(", ");
-    item.append(`${head}. `);
+    item.append(`${sourceHead(source)} `);
     if (source.url) {
       const link = document.createElement("a");
       link.href = source.url;

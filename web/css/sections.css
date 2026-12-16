@@ -1334,6 +1334,7 @@
 }
 .outro-title {
   margin-top: var(--s-6);
+  margin-right: calc(-1 * var(--s-4)); /* puna širina kartuše, da naslov stane u dva reda kao u dizajnu */
   font-family: var(--font-display);
   font-size: 52px;
   font-weight: 500;
