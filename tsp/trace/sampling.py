@@ -35,3 +35,10 @@ class Sampler:
                 self._phase_left = max(1, self._remaining // 2)
         self._skip = self._stride - 1
         return True
+
+
+def check_detail(detail: str) -> bool:
+    """Provjerava nivo detalja; vraća True za puni režim."""
+    if detail not in ("full", "summary"):
+        raise ValueError(f"detail mora biti 'full' ili 'summary', a zadato je {detail!r}")
+    return detail == "full"

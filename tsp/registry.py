@@ -4,7 +4,9 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from typing import Any
 
+from tsp.algorithms import nearest_neighbor
 from tsp.core import Tour
+from tsp.trace import nearest_neighbor as nearest_neighbor_trace
 
 
 @dataclass(frozen=True)
@@ -22,6 +24,17 @@ class AlgorithmInfo:
 
 
 # Redosljed: tačni, aproksimacioni, konstruktivni, lokalna pretraga, metaheuristike.
-_ALL: list[AlgorithmInfo] = []
+_ALL: list[AlgorithmInfo] = [
+    AlgorithmInfo(
+        name="nearest_neighbor",
+        title="Najbliži susjed",
+        group="constructive",
+        solve=nearest_neighbor.solve,
+        steps=nearest_neighbor_trace.steps,
+        exact=False,
+        randomized=False,
+        cli_max_n=None,
+    ),
+]
 
 ALGORITHMS: dict[str, AlgorithmInfo] = {info.name: info for info in _ALL}

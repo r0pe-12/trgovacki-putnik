@@ -1,0 +1,7 @@
+L1	ruta ← [start]; označi start kao posjećen
+L2	dok ima neposjećenih gradova:
+L3	    trenutni ← posljednji grad rute
+L4	    pregledaj udaljenosti od trenutnog do svih neposjećenih gradova
+L5	    najbliži ← neposjećeni grad sa najmanjom udaljenošću (izjednačenje: manji indeks)
+L6	    dodaj najbliži na kraj rute; označi ga kao posjećenog
+L7	vrati rutu
