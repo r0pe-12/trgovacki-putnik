@@ -1,12 +1,15 @@
-"""Provjere podataka stranice: sadržaj „Svrha i primjena” (web/data/primjene.json)."""
+"""Provjere podataka stranice: sadržaj „Svrha i primjena” (web/data/primjene.json) i mapa."""
 
 import json
+import math
+import re
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
 
+from tsp.core import EARTH_RADIUS_KM, Instance
 from tsp.registry import ALGORITHMS
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -128,3 +131,101 @@ def test_fixtures_are_current():
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+# ── Mapa: obris i gradovi ────────────────────────────────────────────────────
+
+DATA = ROOT / "web" / "data"
+CITY_NAMES = [
+    "Podgorica",
+    "Nikšić",
+    "Pljevlja",
+    "Bijelo Polje",
+    "Cetinje",
+    "Bar",
+    "Herceg Novi",
+    "Berane",
+    "Budva",
+    "Ulcinj",
+    "Tivat",
+    "Rožaje",
+    "Kotor",
+    "Danilovgrad",
+    "Mojkovac",
+    "Plav",
+    "Kolašin",
+    "Žabljak",
+    "Plužine",
+    "Andrijevica",
+]
+
+
+@pytest.fixture(scope="module")
+def cities() -> list[dict]:
+    return json.loads((DATA / "cities.json").read_text(encoding="utf-8"))["cities"]
+
+
+@pytest.fixture(scope="module")
+def outline() -> dict:
+    return json.loads((DATA / "montenegro.json").read_text(encoding="utf-8"))
+
+
+def test_cities(cities):
+    assert [c["name"] for c in cities] == CITY_NAMES
+    for c in cities:
+        assert 41.8 <= c["lat"] <= 43.6, c["name"]
+        assert 18.4 <= c["lon"] <= 20.4, c["name"]
+        assert c["osm_id"], c["name"]
+    podgorica, niksic = cities[0], cities[1]
+    assert abs(podgorica["lat"] - 42.44) <= 0.05
+    assert abs(podgorica["lon"] - 19.26) <= 0.05
+    instance = Instance.from_points(
+        [(podgorica["lat"], podgorica["lon"]), (niksic["lat"], niksic["lon"])], "haversine"
+    )
+    assert 44 <= instance.dist[0][1] <= 48
+
+
+def test_outline(outline):
+    rings = outline["rings"]
+    assert len(rings) >= 1
+    assert max(len(ring) for ring in rings) >= 200
+    lon_min, lat_min, lon_max, lat_max = outline["bbox"]
+    assert 18.3 <= lon_min < lon_max <= 20.5
+    assert 41.7 <= lat_min < lat_max <= 43.7
+
+
+def _inside(ring: list[list[float]], lon: float, lat: float) -> bool:
+    inside = False
+    for (x1, y1), (x2, y2) in zip(ring, ring[1:] + ring[:1], strict=True):
+        if (y1 > lat) != (y2 > lat) and lon < x1 + (lat - y1) * (x2 - x1) / (y2 - y1):
+            inside = not inside
+    return inside
+
+
+def _km_to_ring(ring: list[list[float]], lon: float, lat: float) -> float:
+    """Udaljenost do ivice prstena u ravni (stepeni u kilometre na širini tačke)."""
+    kx = math.radians(EARTH_RADIUS_KM) * math.cos(math.radians(lat))
+    ky = math.radians(EARTH_RADIUS_KM)
+    best = math.inf
+    for (x1, y1), (x2, y2) in zip(ring, ring[1:] + ring[:1], strict=True):
+        ax, ay = (x1 - lon) * kx, (y1 - lat) * ky
+        bx, by = (x2 - lon) * kx, (y2 - lat) * ky
+        dx, dy = bx - ax, by - ay
+        length = dx * dx + dy * dy
+        t = 0.0 if length == 0 else min(1.0, max(0.0, -(ax * dx + ay * dy) / length))
+        best = min(best, math.hypot(ax + t * dx, ay + t * dy))
+    return best
+
+
+def test_cities_inside_outline(cities, outline):
+    ring = max(outline["rings"], key=len)
+    for c in cities:
+        near = _inside(ring, c["lon"], c["lat"]) or _km_to_ring(ring, c["lon"], c["lat"]) <= 3
+        assert near, c["name"]
+
+
+def test_sources_documented():
+    text = (DATA / "SOURCES.md").read_text(encoding="utf-8")
+    for word in ("Natural Earth", "OpenStreetMap", "ODbL"):
+        assert word in text
+    assert re.search(r"\b20\d\d-\d\d-\d\d\b", text)
