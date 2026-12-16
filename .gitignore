@@ -2,3 +2,5 @@
 __pycache__/
 .pytest_cache/
 .ruff_cache/
+benchmarks/tsplib/*.tsp
+benchmarks/tsplib/*.tour
