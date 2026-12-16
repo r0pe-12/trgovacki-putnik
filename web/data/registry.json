@@ -1,0 +1,136 @@
+{
+  "algorithms": [
+    {
+      "name": "brute_force",
+      "title": "Gruba sila",
+      "group": "exact",
+      "exact": true,
+      "randomized": false
+    },
+    {
+      "name": "held_karp",
+      "title": "Held-Karp",
+      "group": "exact",
+      "exact": true,
+      "randomized": false
+    },
+    {
+      "name": "branch_and_bound",
+      "title": "Grananje i ograničavanje",
+      "group": "exact",
+      "exact": true,
+      "randomized": false
+    },
+    {
+      "name": "mst_approx",
+      "title": "MST 2-aproksimacija",
+      "group": "approx",
+      "exact": false,
+      "randomized": false
+    },
+    {
+      "name": "nearest_neighbor",
+      "title": "Najbliži susjed",
+      "group": "constructive",
+      "exact": false,
+      "randomized": false
+    },
+    {
+      "name": "cheapest_insertion",
+      "title": "Najjeftinije umetanje",
+      "group": "constructive",
+      "exact": false,
+      "randomized": false
+    },
+    {
+      "name": "two_opt",
+      "title": "2-opt",
+      "group": "local",
+      "exact": false,
+      "randomized": false
+    },
+    {
+      "name": "simulated_annealing",
+      "title": "Simulirano kaljenje",
+      "group": "meta",
+      "exact": false,
+      "randomized": true
+    },
+    {
+      "name": "ant_colony",
+      "title": "Kolonija mrava",
+      "group": "meta",
+      "exact": false,
+      "randomized": true
+    }
+  ],
+  "defaults": {
+    "brute_force": {},
+    "held_karp": {},
+    "branch_and_bound": {},
+    "mst_approx": {},
+    "nearest_neighbor": {
+      "start": 0
+    },
+    "cheapest_insertion": {},
+    "two_opt": {
+      "initial": null
+    },
+    "simulated_annealing": {
+      "seed": 0,
+      "t0_factor": 1.0,
+      "cooling": 0.98,
+      "moves_per_temp": null,
+      "t_end_factor": 0.001
+    },
+    "ant_colony": {
+      "seed": 0,
+      "ants": null,
+      "iterations": 100,
+      "rho": 0.3,
+      "pheromone_weight": 1.0,
+      "distance_weight": 5.0
+    }
+  },
+  "school": {
+    "points": [
+      [
+        1.0,
+        2.0
+      ],
+      [
+        2.0,
+        5.0
+      ],
+      [
+        4.0,
+        0.0
+      ],
+      [
+        0.0,
+        8.0
+      ],
+      [
+        5.0,
+        4.0
+      ]
+    ],
+    "names": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E"
+    ],
+    "optimal": {
+      "order": [
+        0,
+        2,
+        4,
+        1,
+        3
+      ],
+      "length": 20.579248367012237
+    }
+  }
+}
