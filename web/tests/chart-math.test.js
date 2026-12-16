@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import {
-  decadeTicks, exponentOf, formatTime, linearScale, linePath, logScale, niceCeil, RATIO_ROWS, ratioRange,
+  decadeTicks, exponentOf, formatTime, linearScale, linePath, logScale, machineLabel, niceCeil, RATIO_ROWS, ratioRange,
   seriesFor, spreadLabels,
 } from "../js/sections/chart-math.js";
 
@@ -106,4 +106,12 @@ test("real_benchmarks_have_all_series", () => {
     if (a.exact) assert.notEqual(ratioRange(bench.growth, a.name), null, a.name);
     else assert.notEqual(exponentOf(bench.growth, a.name), null, a.name);
   }
+});
+
+test("machineLabel_reads_the_platform_string", () => {
+  assert.equal(machineLabel("macOS-27.3-arm64-arm-64bit, arm64, 18 jezgara"), "Apple silicon, macOS 27.3");
+  assert.equal(machineLabel("macOS-14.5-x86_64-i386-64bit, x86_64, 8 jezgara"), "macOS 14.5, x86_64");
+  // Nepoznat oblik ostaje kakav jeste.
+  assert.equal(machineLabel("Linux-6.8.0-x86_64-with-glibc2.39, x86_64, 16 jezgara"), "Linux-6.8.0-x86_64-with-glibc2.39, x86_64, 16 jezgara");
+  assert.equal(machineLabel(undefined), "");
 });

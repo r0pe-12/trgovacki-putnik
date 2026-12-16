@@ -89,3 +89,12 @@ export function spreadLabels(positions, gap, min, max) {
   }
   return out;
 }
+
+// Opis računara iz benchmarks.json (platform.platform(), arhitektura, broj jezgara)
+// u čitljivom obliku; oblik koji ne prepozna vraća neizmijenjen.
+export function machineLabel(machine) {
+  const text = String(machine ?? "");
+  const match = /^macOS-(\d+(?:\.\d+)*)-[^,]*,\s*(\w+)/.exec(text);
+  if (!match) return text;
+  return match[2] === "arm64" ? `Apple silicon, macOS ${match[1]}` : `macOS ${match[1]}, ${match[2]}`;
+}

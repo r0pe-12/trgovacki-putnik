@@ -3,7 +3,7 @@
 import { formatInt, formatNum } from "../format.js";
 import { GROUPS, groupMark } from "../groups.js";
 import {
-  decadeTicks, exponentOf, formatTime, linePath, linearScale, logScale, niceCeil, RATIO_ROWS, ratioRange,
+  decadeTicks, exponentOf, formatTime, linePath, linearScale, logScale, machineLabel, niceCeil, RATIO_ROWS, ratioRange,
   seriesFor, spreadLabels,
 } from "./chart-math.js";
 
@@ -264,7 +264,7 @@ function growthTables(bench, algos, focus) {
     const digits = range && range.max < 3 ? 2 : 1;
     addRow(exact.body, algo, range ? [range.min, range.max] : [], digits);
   }
-  const poly = table([head("Polinomski", "eksponent"), "Izmjereno", "Teorija"]);
+  const poly = table([head("Polinomski · eksponent"), "Izmjereno", "Teorija"]);
   for (const algo of algos.filter((a) => !a.exact)) {
     const exponent = exponentOf(bench.growth, algo.name);
     addRow(poly.body, algo, exponent === null ? [] : [exponent], 2);
@@ -448,7 +448,7 @@ export async function mount(el, app) {
   });
 
   const { meta } = bench;
-  const lead = h("p", "section-lead", `Vremena su izmjerena u običnom Pythonu (${meta.python}, ${meta.machine}, ${dateLabel(meta.date)}), a ne u browseru. Svaka tačka je medijana preko 10 nasumičnih instanci te veličine.`);
+  const lead = h("p", "section-lead", `Vremena su izmjerena u običnom Pythonu (${meta.python}, ${machineLabel(meta.machine)}, ${dateLabel(meta.date)}), a ne u browseru. Svaka tačka je medijana preko 10 nasumičnih instanci te veličine.`);
   el.querySelector(".section-head")?.append(lead);
 
   const time = timeChart(bench, algos);

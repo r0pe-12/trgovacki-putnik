@@ -37,6 +37,16 @@ const SEA = { text: "Jadransko more", lat: 42.07, lon: 18.5 };
 // Prostor oko obrisa, u stepenima širine: mjesto za oznake mreže i razmjernik.
 const MARGIN = { left: 0.1, right: 0.1, bottom: 0.14, top: 0.06 };
 const SVG_NS = "http://www.w3.org/2000/svg";
+
+// Natpis uz ime algoritma u izborniku: vrsta i, kad je manja od broja gradova na
+// mapi, granica iz limits.js („tačan, do 19 gradova”).
+export function algoNote(info, cityCount) {
+  const parts = [info.exact ? "tačan" : "približan"];
+  if (info.randomized) parts.push("sa slučajnošću");
+  const max = LIMITS[info.name]?.max;
+  if (max < cityCount) parts.push(`do ${formatInt(max)} gradova`);
+  return parts.join(", ");
+}
 const ATTRIBUTION =
   "Obris: Natural Earth (javno vlasništvo). Koordinate gradova: © OpenStreetMap contributors (ODbL). " +
   "Projekcija je ravnougaona, sa ispravkom po geografskoj širini.";
@@ -138,6 +148,10 @@ export async function mount(el, app) {
   });
 
   const algoMark = h("span", { class: "map-algo-mark" });
+  // Izbornik ostaje pravi <select>; ime i natpis se crtaju preko njega.
+  const algoName = h("strong");
+  const algoNoteEl = h("span", { class: "map-algo-note" });
+  const algoText = h("span", { class: "map-algo-text", "aria-hidden": "true" }, algoName, algoNoteEl);
   const algoSelect = h("select", { "aria-label": "Algoritam" });
   const algoOptions = new Map();
   for (const group of GROUPS) {
@@ -189,7 +203,7 @@ export async function mount(el, app) {
       chipBox),
     h("div", { class: "map-block" },
       h("p", { class: "eyebrow", text: "Algoritam" }),
-      h("span", { class: "select map-select map-algo" }, algoMark, algoSelect, icon("chevron-down"))),
+      h("span", { class: "select map-select map-algo" }, algoMark, algoSelect, algoText, icon("chevron-down"))),
     resultPanel,
     legsBlock,
     about);
@@ -222,6 +236,8 @@ export async function mount(el, app) {
     }
     algoSelect.value = algo;
     algoMark.replaceChildren(groupMark(info.group, 10));
+    algoName.textContent = info.title;
+    algoNoteEl.textContent = algoNote(info, cities.length);
     stage.group = info.group;
     resultTitle.textContent = `Dužina rute · ${citiesText(n)}`;
     dirty = true;

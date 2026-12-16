@@ -1080,6 +1080,23 @@
 .map-algo > select {
   padding-left: 32px;
   font-weight: 600;
+  color: transparent; /* izabrano ime crta .map-algo-text, uz natpis */
+}
+.map-algo-text {
+  position: absolute;
+  left: 32px;
+  right: 40px;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 14px;
+  pointer-events: none;
+}
+.map-algo-note {
+  font-size: 13px;
+  color: var(--text-2);
 }
 .map-chips {
   display: flex;
