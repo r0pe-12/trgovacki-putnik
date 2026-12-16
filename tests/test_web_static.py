@@ -164,3 +164,21 @@ def test_no_private_paths():
         assert "/Users/" not in path.read_text(encoding="utf-8"), (
             f"{path.relative_to(ROOT)}: privatna putanja"
         )
+
+
+def test_repo_url_only_in_config():
+    config = (WEB / "js" / "config.js").read_text(encoding="utf-8")
+    match = re.search(r'export const REPO_URL = "([^"]*)";', config)
+    assert match, "config.js ne izvozi REPO_URL kao tekst"
+    url = match.group(1)
+    assert url == "" or url.startswith("https://github.com/"), url
+    # Adresa stoji na jednom mjestu, da je autor pred objavljivanje mijenja samo tu.
+    others = [p for p in own_files(".html", ".css", ".js", ".json") if p.name != "config.js"]
+    for path in [*others, ROOT / "index.html"]:
+        text = path.read_text(encoding="utf-8")
+        assert "REPO_URL =" not in text, f"{path.relative_to(ROOT)}: druga definicija REPO_URL"
+        assert "PRIVREMENO" not in text, (
+            f"{path.relative_to(ROOT)}: privremena adresa van config.js"
+        )
+        if url:
+            assert url not in text, f"{path.relative_to(ROOT)}: adresa repozitorija van config.js"
