@@ -6,7 +6,7 @@ import { report } from "../dev/report.js";
 import { formatInt, formatNum, plural } from "../format.js";
 import { GROUPS, groupMark } from "../groups.js";
 import { WORLD_VIEW, circleLayout, clusterLayout, randomLayout, schoolLayout } from "../layouts.js";
-import { LIMITS, MAX_CITIES, canRun, detailFor, exclusionMessage } from "../limits.js";
+import { LIMITS, MAX_CITIES, canRun, detailFor, exclusionMessage, heldKarpSampledFrom } from "../limits.js";
 import { SPEEDS, createPlayer } from "../player.js";
 import { euclid } from "../render/algos/common.js";
 import { moduleFor } from "../render/algos/index.js";
@@ -39,14 +39,14 @@ export function paramControls(algo, n, defaults) {
   if (algo === "simulated_annealing") {
     return [
       { key: "t0_factor", label: "Početna temperatura", type: "range", min: 0.25, max: 4, step: 0.25, value: base.t0_factor ?? 1, decimals: 2 },
-      { key: "cooling", label: "Hlađenje", type: "range", min: 0.9, max: 0.995, step: 0.005, value: base.cooling ?? 0.98, decimals: 3 },
+      { key: "cooling", label: "Hlađenje (α)", type: "range", min: 0.9, max: 0.995, step: 0.005, value: base.cooling ?? 0.98, decimals: 3 },
       seed,
     ];
   }
   if (algo === "ant_colony") {
     return [
-      { key: "ants", label: "Broj mrava", type: "range", min: 1, max: 20, step: 1, value: base.ants ?? Math.max(1, Math.min(n, 20)), decimals: 0 },
-      { key: "rho", label: "Isparavanje", type: "range", min: 0.05, max: 0.9, step: 0.05, value: base.rho ?? 0.3, decimals: 2 },
+      { key: "ants", label: "Broj mrava (m)", type: "range", min: 1, max: 20, step: 1, value: base.ants ?? Math.max(1, Math.min(n, 20)), decimals: 0 },
+      { key: "rho", label: "Isparavanje (ρ)", type: "range", min: 0.05, max: 0.9, step: 0.05, value: base.rho ?? 0.3, decimals: 2 },
       seed,
     ];
   }
@@ -80,6 +80,55 @@ const ALGO_MS = 500; // morf pri promjeni algoritma
 const FADE_MS = 300; // stara ruta blijedi kad nema u šta da pređe
 const LINE_MS = 120; // linija pseudokoda
 const WHAT_MS = 100; // opis koraka
+export const READ_MS = 400; // toliko tekst koraka mora da stoji da bi se sljedeći pretopio
+const CODE_MARGIN = 24; // prostor iznad i ispod istaknute linije pseudokoda pri skrolu
+
+// Opis koraka se pretapa samo kad je prethodni stajao dovoljno dugo da se pročita;
+// pri brzom puštanju bi se pretapanje stalno prekidalo i tekst bi ostao poluproziran.
+export function fadesText({ instant, shownMs }) {
+  return !instant && shownMs >= READ_MS;
+}
+
+// Statistika dok algoritam ne radi (nema gradova, isključen je zbog granice,
+// Python se učitava): nazivi ćelija ostaju, vrijednosti su crtice.
+export function idleStats(module, ctx) {
+  if (!module) return null;
+  return module.stats(module.init(ctx)).map((cell) => ({ label: cell.label, value: "–", note: "" }));
+}
+
+// Legenda platna opisuje samo ono što se upravo crta. Bez pokretanja je prazna,
+// a poslije završetka na platnu je samo završna ruta (modul može zadati svoje).
+export function legendItems(module, state, exact = false) {
+  if (!module || !state) return [];
+  const own = module.legendFor?.(state);
+  if (own) return own;
+  if (state.done) return [{ style: "route-final", label: exact ? "Najkraća ruta" : "Nađena ruta" }];
+  return module.legend ?? [];
+}
+
+// Ivice okvira pseudokoda iza kojih ima još linija: "", "top", "bottom" ili "both".
+// Na tim ivicama tekst blijedi, pa presječena linija ne izgleda kao greška.
+export function fadeEdges(scrollTop, viewHeight, contentHeight) {
+  if (!(viewHeight > 0)) return "";
+  const top = scrollTop >= 1;
+  const bottom = contentHeight - viewHeight - scrollTop >= 1;
+  return top && bottom ? "both" : top ? "top" : bottom ? "bottom" : "";
+}
+
+// Skrol okvira pseudokoda tako da istaknuta linija bude vidljiva; ne dira ga dok jeste.
+// `stops` su vrhovi linija: skrol staje na jednom od njih, da gornja linija ne bude presječena.
+export function scrollToShow(top, height, scrollTop, viewHeight, margin = CODE_MARGIN, stops = null) {
+  if (!(viewHeight > 0)) return scrollTop;
+  const up = top - margin < scrollTop;
+  if (!up && top + height + margin <= scrollTop + viewHeight) return scrollTop;
+  const next = up ? Math.max(0, top - margin) : top + height + margin - viewHeight;
+  if (!stops || next === 0) return next;
+  let stop = up ? 0 : top;
+  for (const line of stops) {
+    if (up ? line <= next && line > stop : line >= next && line < stop) stop = line;
+  }
+  return stop;
+}
 const ROLL_MS = 300; // cifre u statistici
 
 // Tekst koji je broj u našem zapisu (razmak između hiljada, decimalni zarez).
@@ -95,19 +144,20 @@ function rollText(motion, el, text, duration) {
   return motion.roll(el, value, { format, duration });
 }
 
-// Napomena ispod kontrola u bloku „Podešavanja”.
-function settingsNote(algo, title) {
+// Napomena ispod kontrola u bloku „Podešavanja”; prazna kad nema šta da se doda.
+export function settingsNote(algo) {
   const table = LIMITS.held_karp.fullUpTo;
   const notes = {
     two_opt:
-      "2-opt nema drugih parametara. Simulirano kaljenje ovdje nudi početnu temperaturu i hlađenje, a kolonija mrava broj mrava i isparavanje; oba imaju dugme za novo sjeme.",
-    held_karp: `Do ${table} gradova prikazuje se cijela tabela stanja. Iznad toga tabela prikazuje nekoliko podskupova oko stanja koje se upravo računa, uz traku napretka po veličini podskupa; kad stanja ima previše, stiže njihov uzorak. Ruta se na kraju rekonstruiše granu po granu.`,
+      "Simulirano kaljenje ovdje nudi početnu temperaturu i hlađenje, a kolonija mrava broj mrava i isparavanje; oba imaju dugme za novo sjeme.",
+    held_karp: `Do ${table} gradova prikazuje se cijela tabela stanja, a iznad toga nekoliko podskupova oko stanja koje se upravo računa. Od ${heldKarpSampledFrom()} gradova stanja je previše da bi se sva prikazala, pa stiže njihov uzorak i prikazuje se kao lista. Ruta se na kraju rekonstruiše granu po granu.`,
     brute_force: `Do ${LIMITS.brute_force.fullUpTo} gradova prikazuje se svaka ruta. Iznad toga se prikazuje uzorak ruta, a brojači i dalje broje sve.`,
     nearest_neighbor: "Obilazak uvijek kreće iz grada 0.",
-    simulated_annealing: "Isto sjeme daje isti tok; novo sjeme daje drugi niz nasumičnih poteza.",
+    simulated_annealing:
+      "Početna temperatura je faktor uz prosječnu dužinu grane (L2). Isto sjeme daje isti tok; novo sjeme daje drugi niz nasumičnih poteza.",
     ant_colony: "Isto sjeme daje isti tok; novo sjeme daje druge nasumične izbore mrava.",
   };
-  return notes[algo] ?? `${title} radi bez podešavanja.`;
+  return notes[algo] ?? "";
 }
 
 function h(tag, props = {}, ...children) {
@@ -204,6 +254,9 @@ export async function mount(el, app) {
   let markerAt = null; // { y, h } istaknute linije pseudokoda
   let markerAnim = null;
   let whatAnim = null;
+  let whatSince = -Infinity; // kad je opis koraka posljednji put promijenjen
+  let idleCells = null; // statistika dok algoritam ne radi
+  let legendKey = null;
 
   // ── Elementi ──────────────────────────────────────────────────────────────
   const presetButtons = new Map();
@@ -266,7 +319,7 @@ export async function mount(el, app) {
     const label = h("span", { class: "eyebrow" });
     const value = h("span", { class: "stat-value" });
     const note = h("span", { class: "stat-note" });
-    return { label, value, note, root: h("div", { class: "stat" }, label, value, note) };
+    return { label, value, note, chars: 0, root: h("div", { class: "stat" }, label, value, note) };
   });
   const statsEl = h("div", { class: "stats lab-stats" }, ...statCells.map((cell) => cell.root));
 
@@ -276,7 +329,7 @@ export async function mount(el, app) {
   const whatPanel = h("div", { class: "panel lab-what", "aria-live": "polite" }, h("p", { class: "eyebrow", text: "Šta se sada dešava" }), whatTitle, whatDetail, whatAction);
 
   const purposeBody = h("div", { class: "lab-purpose-body" });
-  const purposePanel = h("div", { class: "panel lab-purpose" }, h("p", { class: "eyebrow", text: "Čemu služi i gdje se koristi" }), purposeBody);
+  const purposePanel = h("div", { class: "panel lab-purpose" }, purposeBody);
 
   const codePath = h("span", { class: "lab-code-path mono" });
   const codeEl = h("div", { class: "code lab-code" });
@@ -289,21 +342,28 @@ export async function mount(el, app) {
 
   const work = h("div", { class: "lab-work" },
     h("div", { class: "lab-col" }, stageRow, controls, statsEl),
-    h("div", { class: "lab-col" }, whatPanel, purposePanel, codePanel, settingsPanel));
-  body.replaceChildren(toolbar, algoBar, work);
+    h("div", { class: "lab-col lab-side" }, whatPanel, codePanel, settingsPanel));
+  // Tekst o primjeni je ispod radnog dijela: njegova visina zavisi od algoritma,
+  // pa tu ne pomjera platno ni kontrole.
+  body.replaceChildren(toolbar, algoBar, work, purposePanel);
 
   const stage = createStage(canvas);
 
   // ── Prikaz ────────────────────────────────────────────────────────────────
   function setWhat(title, detail = "", action = null, fade = false) {
-    // Opis koraka se pretapa kad se promijeni naslov.
-    if (fade && title !== whatTitle.textContent) {
-      whatAnim?.cancel();
-      whatAnim = motion.tween(WHAT_MS, (t) => {
+    if (title !== whatTitle.textContent) {
+      const now = performance.now();
+      const show = (t) => {
         const opacity = t >= 1 ? "" : String(0.25 + 0.75 * t);
         whatTitle.style.opacity = opacity;
         whatDetail.style.opacity = opacity;
-      }, { ease: "linear" });
+      };
+      // Prekinuto pretapanje ne smije ostaviti tekst poluproziran.
+      whatAnim?.cancel();
+      whatAnim = null;
+      if (fade && fadesText({ instant, shownMs: now - whatSince })) whatAnim = motion.tween(WHAT_MS, show, { ease: "linear" });
+      else show(1);
+      whatSince = now;
     }
     whatTitle.textContent = title;
     whatDetail.textContent = detail;
@@ -336,13 +396,22 @@ export async function mount(el, app) {
     captionMark.dataset.group = info.group;
     captionTitle.textContent = info.title;
     captionText.textContent = "";
-    legendEl.replaceChildren(
-      ...(module?.legend ?? []).map((item) =>
-        h("li", {}, h("span", { class: "lab-legend-line", "data-style": item.style }), h("span", { text: item.label }))),
-    );
+    renderLegend();
     renderPurpose(info);
     renderCode();
     renderSettings(info);
+  }
+
+  function renderLegend() {
+    const items = legendItems(current?.module, current?.state, infoOf(algo).exact);
+    const key = JSON.stringify(items);
+    if (key === legendKey) return;
+    legendKey = key;
+    legendEl.hidden = items.length === 0;
+    legendEl.replaceChildren(
+      ...items.map((item) =>
+        h("li", {}, h("span", { class: "lab-legend-line", "data-style": item.style }), h("span", { text: item.label }))),
+    );
   }
 
   function renderPurpose(info) {
@@ -360,6 +429,7 @@ export async function mount(el, app) {
     const use = h("p", { text: `${entry.use} ` });
     use.append(renderRefs(content, entry.sources.map((source) => source.id)));
     const list = h("dl", { class: "lab-structures" });
+    const text = h("div", { class: "lab-purpose-text" }, h("p", { class: "eyebrow", text: "Čemu služi i gdje se koristi" }), h("p", { text: entry.purpose }), use);
     for (const structure of entry.structures) {
       const text = h("dd", { text: structure.why });
       for (const example of structure.in_practice) {
@@ -367,12 +437,11 @@ export async function mount(el, app) {
         line.append(renderRefs(content, example.sources));
         text.append(line);
       }
-      list.append(h("dt", { class: "mono", text: structure.name }), text);
+      list.append(h("div", {}, h("dt", { class: "mono", text: structure.name }), text));
     }
     purposeBody.append(
-      h("p", { text: entry.purpose }),
-      use,
-      h("details", {}, h("summary", { text: `Strukture podataka (${entry.structures.length})` }), list),
+      text,
+      h("div", { class: "lab-purpose-structures" }, h("p", { class: "eyebrow", text: "Strukture podataka" }), list),
     );
   }
 
@@ -380,6 +449,7 @@ export async function mount(el, app) {
     const wanted = algo;
     codePath.textContent = `pseudocode/${algo}.txt`;
     codeEl.replaceChildren(codeMarker);
+    codeEl.scrollTop = 0;
     codeMarker.hidden = true;
     markerAt = null;
     codeLines = [];
@@ -394,12 +464,19 @@ export async function mount(el, app) {
         });
         activeLine = undefined;
         markLine(current?.state.step?.line ?? null);
+        fadeCode();
       },
       () => {
         if (wanted === algo) codeEl.append(h("p", { class: "lab-note", text: "Pseudokod se nije učitao." }));
       },
     );
   }
+
+  function fadeCode() {
+    const edges = fadeEdges(codeEl.scrollTop, codeEl.clientHeight, codeEl.scrollHeight);
+    if (codeEl.dataset.fade !== edges) codeEl.dataset.fade = edges;
+  }
+  codeEl.addEventListener("scroll", fadeCode, { passive: true });
 
   function markLine(id) {
     if (id === activeLine) return;
@@ -418,6 +495,11 @@ export async function mount(el, app) {
       return;
     }
     const to = { y: row.offsetTop, h: row.offsetHeight };
+    // Pseudokod duži od okvira skroluje u svom okviru, toliko da se linija vidi.
+    const tops = codeLines.map((line) => line.row.offsetTop);
+    const scrollTop = scrollToShow(to.y, to.h, codeEl.scrollTop, codeEl.clientHeight, CODE_MARGIN, tops);
+    if (scrollTop !== codeEl.scrollTop) codeEl.scrollTop = scrollTop;
+    fadeCode();
     const from = markerAt ?? to;
     const place = (t) => {
       markerAt = { y: from.y + (to.y - from.y) * t, h: from.h + (to.h - from.h) * t };
@@ -475,18 +557,26 @@ export async function mount(el, app) {
         );
       }
     }
-    settingsNoteEl.textContent = settingsNote(algo, info.title);
+    const note = settingsNote(algo);
+    settingsNoteEl.textContent = note;
+    settingsNoteEl.hidden = note === "";
   }
 
   function renderStats() {
-    const cells = current ? current.module.stats(current.state) : null;
+    const cells = current ? current.module.stats(current.state) : idleCells;
     // Cifre se odvrte; što su koraci brži, to kraće, a iznad 8× se upisuju odmah.
     const duration = instant ? 0 : Math.min(ROLL_MS, ROLL_MS / speed);
     statCells.forEach((cell, i) => {
       cell.label.textContent = cells?.[i].label ?? "";
-      rollText(motion, cell.value, cells?.[i].value ?? "–", duration);
+      const value = cells?.[i].value ?? "–";
+      // Duga vrijednost dobija manja slova (CSS računa iz broja znakova), da ostane u jednom redu.
+      if (cell.chars !== value.length) {
+        cell.chars = value.length;
+        cell.value.style.setProperty("--chars", String(value.length));
+      }
+      rollText(motion, cell.value, value, duration);
+      // Red napomene postoji i kad je prazan, da nazivi i vrijednosti stoje u istoj visini.
       cell.note.textContent = cells?.[i].note ?? "";
-      cell.note.hidden = !cells?.[i].note;
     });
   }
 
@@ -506,6 +596,7 @@ export async function mount(el, app) {
     markLine(state.step?.line ?? null);
     renderStats();
     renderProgress();
+    renderLegend();
     if (!asideEl.hidden) module.aside.update(asideEl, state);
     dirty = true;
   }
@@ -617,6 +708,11 @@ export async function mount(el, app) {
 
   function idle(title, detail = "", action = null) {
     dropGhost();
+    const n = points.length;
+    idleCells = idleStats(moduleFor(algo), {
+      n, points, labels, metric: "euclid", params: {}, compact: false, initialOrder: null, dist: euclid(points),
+    });
+    renderLegend();
     layoutStage(false);
     setWhat(title, detail, action);
     captionText.textContent = "";
@@ -772,6 +868,16 @@ export async function mount(el, app) {
     return [event.clientX - rect.left, event.clientY - rect.top];
   };
 
+  // Oznaka grada pod pokazivačem je istaknuta (i jedina vidljiva kad je gradova mnogo).
+  function setHover(city) {
+    if (stage.hover === city) return;
+    stage.hover = city;
+    dirty = true;
+  }
+  canvas.addEventListener("pointerleave", () => {
+    if (!drag) setHover(-1);
+  });
+
   canvas.addEventListener("pointerdown", (event) => {
     if (event.button !== 0) return;
     const [px, py] = pointerPos(event);
@@ -787,7 +893,9 @@ export async function mount(el, app) {
   canvas.addEventListener("pointermove", (event) => {
     const [px, py] = pointerPos(event);
     if (!drag) {
-      canvas.style.cursor = stage.hitCity(px, py, 10) >= 0 ? "grab" : "crosshair";
+      const hit = stage.hitCity(px, py, 10);
+      canvas.style.cursor = hit >= 0 ? "grab" : "crosshair";
+      setHover(hit);
       return;
     }
     if (Math.hypot(px - drag.startX, py - drag.startY) > 3) drag.moved = true;

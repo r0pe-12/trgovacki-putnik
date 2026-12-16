@@ -114,11 +114,20 @@
   min-height: 680px;
 }
 
-/* Laboratorija: lijeva kolona i desna širine 440. */
+/* Laboratorija: lijeva kolona i desna širine 440. Visinu zadaje lijeva kolona
+   (platno, kontrole, statistika); desna je ista za svaki algoritam, pa stranica
+   ne skače kad se algoritam promijeni. */
 .lab-work {
+  --lab-stage-h: 540px;
+  --lab-controls-h: 52px;
+  --lab-stats-h: 110px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 440px;
+  align-items: start;
   gap: var(--s-6);
+}
+.lab-side {
+  height: calc(var(--lab-stage-h) + var(--lab-controls-h) + var(--lab-stats-h) + 2 * var(--s-3));
 }
 .lab-col {
   display: flex;
@@ -455,6 +464,20 @@
 .hk-table thead .hk-set {
   color: var(--text-3);
 }
+/* Puna tabela sa 6 i 7 gradova: uže ćelije, da kolone stanu u okvir. */
+.hk-table.is-dense {
+  font-size: 12px;
+}
+.hk-table.is-dense th,
+.hk-table.is-dense td {
+  padding: 0 4px;
+}
+.hk-table.is-dense .hk-set {
+  padding-left: 0;
+}
+.hk-table.is-dense thead th:not(.hk-set) {
+  letter-spacing: 0;
+}
 .hk-table tr.hk-first > * {
   border-top: 1px solid var(--line);
 }
@@ -589,6 +612,33 @@
   line-height: 1.45;
   color: var(--text-2);
 }
+/* Lista pristiglih stanja (uzorak): podskup, krajnji grad, cijena. Staje u širinu
+   okvira, bez vodoravnog skrola. */
+.hk-table.hk-list {
+  table-layout: fixed;
+  font-size: 12px;
+}
+.hk-table.hk-list .hk-set {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hk-table.hk-list .hk-end {
+  width: 64px;
+}
+.hk-table.hk-list .hk-cost {
+  width: 76px;
+}
+.hk-table.hk-list thead th {
+  letter-spacing: 0;
+  text-transform: none;
+}
+.hk-table.hk-list thead .hk-set {
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+}
+.hk-table.hk-list td.is-chosen {
+  outline-offset: -2px;
+}
 
 /* Laboratorija: alatna traka, izbor algoritma, platno, kontrole i desna kolona. */
 .section {
@@ -662,7 +712,7 @@
 .lab-stage {
   display: flex;
   gap: var(--s-3);
-  height: 540px;
+  height: var(--lab-stage-h);
 }
 .lab-canvas {
   position: relative;
@@ -726,6 +776,13 @@
   align-items: center;
   gap: var(--s-2);
 }
+/* Krug oko grada (npr. gradovi podskupa Held-Karpa). */
+.lab-legend-line[data-style="ring"] {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+}
 .lab-legend-line {
   width: 26px;
   border-top: 2px solid var(--text-2);
@@ -756,7 +813,7 @@
   display: flex;
   align-items: center;
   gap: var(--s-3);
-  height: 52px;
+  height: var(--lab-controls-h);
 }
 .lab-play {
   min-width: 100px;
@@ -801,15 +858,52 @@
   height: 100%;
   background: var(--accent, var(--text));
 }
+/* Statistika: naziv, vrijednost i napomena stoje u istoj visini u sve četiri
+   ćelije, bez obzira na to ima li ćelija napomenu. */
 .lab-stats {
-  min-height: 110px;
+  height: var(--lab-stats-h);
 }
 .lab-stats .stat {
-  justify-content: center;
+  justify-content: flex-start;
+  min-width: 0;
+  padding-top: 18px;
+  container-type: inline-size;
+}
+/* Vrijednost ostaje u jednom redu: slova se smanjuju kad je znakova više nego što
+   staje u ćeliju (znak IBM Plex Mono je širok 0,6 em; --chars upisuje lab.js). */
+.lab-stats .stat-value {
+  height: 26px;
+  font-size: clamp(12px, calc(100cqw / (var(--chars, 1) * 0.62)), 22px);
+  line-height: 26px;
+  white-space: nowrap;
+}
+.lab-stats .stat-note {
+  min-height: 1.3em;
+}
+.lab-stats .eyebrow {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
+/* Desna kolona: opis koraka ima stalnu visinu, pseudokod se skuplja i skroluje u
+   svom okviru kad ne stane, a podešavanja uzimaju ostatak. */
 .lab-what {
-  min-height: 152px;
+  flex: none;
+  height: 192px; /* dva reda naslova i četiri reda objašnjenja, ili tri i tri */
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+.lab-code-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 auto;
+  min-height: 140px;
+  padding-bottom: var(--s-3);
+}
+.lab-settings {
+  flex: 1 0 auto;
 }
 .lab-what-title {
   font-size: 15px;
@@ -828,27 +922,44 @@
 .lab-what-action {
   margin-top: var(--s-3);
 }
+/* Primjena i strukture podataka: ispod radnog dijela, preko cijele širine.
+   Četiri jednake kolone: tekst o primjeni i do tri strukture. */
+.lab-purpose {
+  margin-top: var(--s-3);
+  min-height: 240px;
+}
 .lab-purpose-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-2);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+  gap: var(--s-8);
   font-size: 13px;
   line-height: 1.5;
   color: var(--text-2);
 }
-.lab-purpose-body summary {
-  cursor: pointer;
+.lab-purpose-text,
+.lab-purpose-structures {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+.lab-purpose-body .eyebrow {
+  margin-bottom: var(--s-1);
+}
+.lab-purpose-text > p:nth-child(2) {
   color: var(--text);
 }
 .lab-structures {
   display: grid;
-  gap: var(--s-1);
-  margin-top: var(--s-2);
-  font-size: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s-8);
+}
+.lab-structures dd {
+  margin: 0;
 }
 .lab-structures dt {
-  margin-top: var(--s-1);
+  margin-bottom: var(--s-1);
   font-size: 12px;
+  line-height: 1.6;
   color: var(--text);
 }
 .lab-panel-head {
@@ -864,7 +975,22 @@
 }
 .lab-code {
   position: relative;
+  flex: 1;
+  min-height: 0;
   margin: 0 calc(-1 * var(--s-4));
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+/* Ivica iza koje ima još linija blijedi (data-fade upisuje lab.js). */
+.lab-code[data-fade="top"] {
+  mask-image: linear-gradient(to bottom, transparent, #000 12px);
+}
+.lab-code[data-fade="bottom"] {
+  mask-image: linear-gradient(to top, transparent, #000 12px);
+}
+.lab-code[data-fade="both"] {
+  mask-image: linear-gradient(to bottom, transparent, #000 12px, #000 calc(100% - 12px), transparent);
 }
 /* Podloga istaknute linije: jedna, klizi sa linije na liniju (lab.js). */
 .lab-code-marker {
@@ -884,6 +1010,10 @@
 .lab-code .code-line.is-active:not(.lab-code-marker) {
   background: transparent;
   border-left-color: transparent;
+}
+.lab-code .code-line {
+  padding-top: 2px;
+  padding-bottom: 2px;
 }
 .lab-code .code-text {
   white-space: pre-wrap;
