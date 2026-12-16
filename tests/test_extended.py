@@ -6,11 +6,18 @@ import math
 import pytest
 
 from tests.helpers import close, drain, optimal_length, route_length
-from tsp.algorithms import branch_and_bound, cheapest_insertion, held_karp, mst_approx
+from tsp.algorithms import (
+    branch_and_bound,
+    cheapest_insertion,
+    held_karp,
+    mst_approx,
+    simulated_annealing,
+)
 from tsp.core import Instance, random_instance, tour_length
 from tsp.trace import branch_and_bound as branch_and_bound_trace
 from tsp.trace import cheapest_insertion as cheapest_insertion_trace
 from tsp.trace import mst_approx as mst_approx_trace
+from tsp.trace import simulated_annealing as simulated_annealing_trace
 
 
 def test_mst_within_twice_optimal() -> None:
@@ -106,3 +113,62 @@ def test_ci_picks_cheapest_insertion() -> None:
             for k in range(len(before))
         )
         assert close(tour_length(inst, after) - tour_length(inst, before), cheapest)
+
+
+def test_sa_returns_best() -> None:
+    for seed in (0, 1, 2):
+        inst = random_instance(10, seed)
+        steps = drain(simulated_annealing_trace.steps(inst, seed=seed, cooling=0.9))
+        done = steps[-1]
+        seen = [s for s in steps if s["type"] in ("accept", "improve")]
+        assert seen
+        for step in seen:
+            assert close(step["length"], tour_length(inst, step["order"]))
+            # Dozvoljeno odstupanje: prag poboljšanja i zaokruživanje pri sabiranju promjena.
+            assert done["length"] <= step["length"] + 1e-8
+
+
+def test_sa_move_count() -> None:
+    inst = random_instance(8, 1)
+    steps = drain(
+        simulated_annealing_trace.steps(inst, cooling=0.5, t_end_factor=0.1, moves_per_temp=10)
+    )
+    done = steps[-1]
+    assert done["moves"] == 40
+    moves = [s for s in steps if s["type"] in ("accept", "reject")]
+    assert len(moves) == 40
+    assert done["accepted"] == sum(1 for s in moves if s["type"] == "accept")
+    start = inst.mean_edge
+    levels = sorted({s["temperature"] for s in moves}, reverse=True)
+    assert len(levels) == 4
+    for level, factor in zip(levels, (1, 0.5, 0.25, 0.125), strict=True):
+        assert close(level, factor * start)
+
+
+def test_sa_default_moves_per_temp() -> None:
+    inst = random_instance(6, 1)
+    done = drain(simulated_annealing_trace.steps(inst, cooling=0.5, t_end_factor=0.1))[-1]
+    assert done["moves"] == 4 * 20 * inst.n
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"cooling": 0.0},
+        {"cooling": 1.0},
+        {"cooling": 1.5},
+        {"cooling": math.nan},
+        {"moves_per_temp": 0},
+        {"t0_factor": 0.0},
+        {"t0_factor": -1.0},
+        {"t0_factor": math.inf},
+        {"t_end_factor": 0.0},
+        {"t_end_factor": 1.0},
+    ],
+)
+def test_sa_invalid_params(params: dict[str, float]) -> None:
+    inst = random_instance(6, 1)
+    with pytest.raises(ValueError):
+        simulated_annealing.solve(inst, **params)
+    with pytest.raises(ValueError):
+        simulated_annealing_trace.steps(inst, **params)

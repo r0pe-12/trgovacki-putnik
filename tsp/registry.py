@@ -11,6 +11,7 @@ from tsp.algorithms import (
     held_karp,
     mst_approx,
     nearest_neighbor,
+    simulated_annealing,
     two_opt,
 )
 from tsp.core import Tour
@@ -20,6 +21,7 @@ from tsp.trace import cheapest_insertion as cheapest_insertion_trace
 from tsp.trace import held_karp as held_karp_trace
 from tsp.trace import mst_approx as mst_approx_trace
 from tsp.trace import nearest_neighbor as nearest_neighbor_trace
+from tsp.trace import simulated_annealing as simulated_annealing_trace
 from tsp.trace import two_opt as two_opt_trace
 
 
@@ -107,6 +109,16 @@ _ALL: list[AlgorithmInfo] = [
         steps=two_opt_trace.steps,
         exact=False,
         randomized=False,
+        cli_max_n=None,
+    ),
+    AlgorithmInfo(
+        name="simulated_annealing",
+        title="Simulirano kaljenje",
+        group="meta",
+        solve=simulated_annealing.solve,
+        steps=simulated_annealing_trace.steps,
+        exact=False,
+        randomized=True,
         cli_max_n=None,
     ),
 ]

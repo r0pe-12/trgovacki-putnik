@@ -1,0 +1,12 @@
+L1	ruta ← nasumična ruta; najbolja ← ruta
+L2	T ← t0_factor · prosječna dužina grane
+L3	dok je T ≥ t_end_factor · prosječna dužina grane:
+L4	    ponovi moves_per_temp puta:
+L5	        izaberi nasumično dvije grane rute (a, b) i (c, d) koje nemaju zajednički grad
+L6	        Δ ← d(a, c) + d(b, d) − d(a, b) − d(c, d)
+L7	        ako je Δ ≤ 0 ili je slučajan broj iz [0, 1) manji od e^(−Δ/T):
+L8	            obrni dio rute od b do c
+L9	            ako je ruta kraća od najbolje za više od ε: najbolja ← ruta
+L10	        inače: odbaci potez
+L11	    T ← cooling · T
+L12	vrati najbolju
