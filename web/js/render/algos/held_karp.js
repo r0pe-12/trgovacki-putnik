@@ -181,6 +181,11 @@ const aside = {
       if (row) {
         const top = row.offsetTop - view.scroll.clientHeight / 2 + row.offsetHeight / 2;
         view.scroll.scrollTop = Math.max(0, top);
+        const cell = view.cells.get(current.mask * state.n + current.end);
+        if (cell) {
+          const left = cell.offsetLeft - view.scroll.clientWidth / 2 + cell.offsetWidth / 2;
+          view.scroll.scrollLeft = Math.max(0, left);
+        }
       }
     }
     view.items[0].textContent = "Stanje koje se upravo računa";
@@ -455,11 +460,11 @@ export default {
     if (path) stage.route(path, "accent-thick", { closed: false });
     if (rejected.length > 0) {
       const cheapest = rejected.reduce((a, b) => (b.cost < a.cost ? b : a));
-      const [x, y] = lerpPoint(points, cheapest.k, end, 0.45);
+      const [x, y] = lerpPoint(points, cheapest.k, end, 0.3);
       stage.badge(stage.toScreen(x, y), `preko ${label(state, cheapest.k)}: ${len(state, cheapest.cost)}`, "muted");
     }
     if (path && path.length >= 2) {
-      const [x, y] = lerpPoint(points, path.at(-2), end, 0.6);
+      const [x, y] = lerpPoint(points, path.at(-2), end, 0.65);
       const text = `${path.map((city) => label(state, city)).join(" ")} = ${len(state, cost)}`;
       stage.badge(stage.toScreen(x, y), text, "accent");
     }

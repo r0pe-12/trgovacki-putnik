@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="sr-Latn-ME" data-theme="tamna">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Algoritam (razvojna stranica) · Trgovački putnik</title>
+    <link rel="stylesheet" href="../css/tokens.css" />
+    <link rel="stylesheet" href="../css/base.css" />
+    <link rel="stylesheet" href="../css/components.css" />
+    <link rel="stylesheet" href="../css/sections.css" />
+    <style>
+      /* Samo raspored ove razvojne stranice. */
+      .dev { display: flex; flex-direction: column; gap: 12px; padding: 24px; width: 1300px; }
+      .dev-row { display: flex; align-items: center; gap: 12px; }
+      .dev-work { display: flex; gap: 12px; }
+      .dev-canvas { position: relative; width: 848px; height: 540px; flex: none; }
+      .dev-canvas canvas { width: 100%; height: 100%; }
+      .dev-aside { width: 368px; height: 540px; }
+      .dev-text { max-width: 848px; }
+      .dev-text p + p { color: var(--text-2); font-size: 13px; }
+      .dev pre { font: 400 13px/1.5 var(--font-mono); color: var(--text-2); white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <div class="dev">
+      <div class="dev-row">
+        <strong id="title"></strong>
+        <span id="caption" style="color: var(--text-2)"></span>
+        <span style="margin-left: auto"></span>
+        <div class="segment theme-switch" role="group" aria-label="Tema">
+          <button type="button" data-theme-set="tamna">Tamna</button>
+          <button type="button" data-theme-set="svijetla">Svijetla</button>
+        </div>
+      </div>
+      <div class="dev-work">
+        <div class="panel dev-canvas" id="canvas-box" style="padding: 0"><canvas id="canvas"></canvas></div>
+        <div class="panel dev-aside" id="aside" hidden></div>
+      </div>
+      <div class="dev-row">
+        <button class="btn-icon" id="restart" type="button" aria-label="Ponovo">↺</button>
+        <button class="btn-primary" id="play" type="button">Pusti</button>
+        <button class="btn-secondary" id="step" type="button">Korak</button>
+        <label class="slider">Brzina <input id="speed" type="range" min="0" step="1" /><span class="slider-value" id="speed-value"></span></label>
+        <span class="mono" id="progress"></span>
+        <span class="mono" id="state"></span>
+      </div>
+      <div class="dev-text"><p id="what"></p><p id="why"></p></div>
+      <pre id="stats"></pre>
+    </div>
+    <script type="module">
+      import { createEngine } from "../js/engine/bridge.js";
+      import { formatInt } from "../js/format.js";
+      import { WORLD_VIEW, randomLayout, schoolLayout } from "../js/layouts.js";
+      import { detailFor } from "../js/limits.js";
+      import { SPEEDS, createPlayer } from "../js/player.js";
+      import { euclid } from "../js/render/algos/common.js";
+      import { moduleFor } from "../js/render/algos/index.js";
+      import { createStage } from "../js/render/stage.js";
+      import { fitView } from "../js/render/transform.js";
+      import { initTheme, onThemeChange } from "../js/theme.js";
+
+      const $ = (id) => document.getElementById(id);
+      const query = new URLSearchParams(location.search);
+      const algo = query.get("algo") ?? "two_opt";
+      const n = Number(query.get("n") ?? 24);
+      const module = moduleFor(algo);
+      const registry = await (await fetch("../data/registry.json")).json();
+      const info = registry.algorithms.find((a) => a.name === algo);
+      initTheme();
+      if (!module || !info) {
+        $("what").textContent = `Nema modula za crtanje algoritma „${algo}”.`;
+        throw new Error(`nema modula: ${algo}`);
+      }
+
+      const school = query.get("layout") === "school";
+      const layout = school
+        ? schoolLayout(registry)
+        : {
+            points: randomLayout(n, Number(query.get("seed") ?? 1)),
+            labels: Array.from({ length: n }, (_, i) => String(i)),
+            view: WORLD_VIEW,
+          };
+      const engine = createEngine({ workerUrl: new URL("../js/engine/worker.js", import.meta.url) });
+      const stage = createStage($("canvas"));
+      stage.group = info.group;
+      $("canvas-box").dataset.group = info.group;
+      $("aside").dataset.group = info.group;
+      $("title").textContent = info.title;
+
+      let state = null;
+      let player = null;
+      let run = null;
+      let total = null;
+      let fxStart = 0;
+      let instant = false;
+
+      function draw(now = performance.now()) {
+        if (!state) return;
+        stage.resize();
+        stage.clear();
+        stage.grid();
+        const t = Math.min(1, (now - fxStart) / (state.step?.type === "swap" ? 240 : 180));
+        module.draw(stage, state, { t, instant });
+      }
+
+      function show() {
+        const text = module.describe(state, state.step);
+        $("what").textContent = text.title;
+        $("why").textContent = text.detail;
+        $("caption").textContent = module.caption(state);
+        $("stats").textContent = module
+          .stats(state)
+          .map((c) => `${c.label}: ${c.value}${c.note ? `  (${c.note})` : ""}`)
+          .join("\n");
+        $("progress").textContent =
+          `KORAK ${formatInt(player?.index ?? 0)}${total ? ` / ${formatInt(total.steps)}` : ""}`;
+        if (module.aside && !$("aside").hidden) module.aside.update($("aside"), state);
+      }
+
+      async function prepare() {
+        player?.destroy();
+        run?.cancel();
+        total = null;
+        const { points, labels, view } = layout;
+        const params = { ...(registry.defaults[algo] ?? {}) };
+        for (const key of Object.keys(params)) if (params[key] === null) delete params[key];
+        let initialOrder = null;
+        if (algo === "two_opt" && points.length > 0) {
+          initialOrder = (await engine.solve({ algo: "nearest_neighbor", points, minTotalMs: 0 })).order;
+        }
+        const ctx = {
+          n: points.length, points, labels, metric: "euclid", params,
+          compact: false, initialOrder, dist: euclid(points),
+        };
+        state = module.init(ctx);
+        const table = Boolean(module.aside) && (module.hasTable?.(ctx) ?? true);
+        $("aside").hidden = !table;
+        $("canvas-box").style.width = table ? "468px" : "848px";
+        stage.resize();
+        // Uz tabelu je platno uže, pa se pogled uklapa oko gradova.
+        stage.setView(table ? fitView(points, stage.width / stage.height, 0.2) : view);
+        stage.setPoints(points, labels);
+        stage.bigLabels = school;
+        if (table) module.aside.mount($("aside"), state);
+        const mine = await engine.startRun({ algo, points, detail: detailFor(algo, points.length), params });
+        run = mine;
+        mine.total.then((value) => {
+          if (run === mine) {
+            total = value;
+            show();
+          }
+        });
+        player = createPlayer({
+          run: mine,
+          weight: (step) => module.pace[step.type] ?? 1,
+          onSteps(steps, meta) {
+            for (const step of steps) module.apply(state, step);
+            instant = meta.instant;
+            fxStart = performance.now();
+            show();
+          },
+          onState(value) {
+            $("state").textContent = value;
+            $("play").textContent = value === "playing" || value === "waiting" ? "Pauza" : "Pusti";
+          },
+          onError(error) {
+            $("what").textContent = `Greška u Pythonu: ${error.message}`;
+          },
+        });
+        player.setSpeed(SPEEDS[Number($("speed").value)]);
+        $("state").textContent = player.state;
+        show();
+      }
+
+      $("speed").max = String(SPEEDS.length - 1);
+      $("speed").value = String(SPEEDS.indexOf(Number(query.get("speed") ?? 1)));
+      const showSpeed = () => {
+        const speed = SPEEDS[Number($("speed").value)];
+        $("speed-value").textContent = `${String(speed).replace(".", ",")}×`;
+        $("speed").style.setProperty("--fill", `${(Number($("speed").value) / (SPEEDS.length - 1)) * 100}%`);
+        player?.setSpeed(speed);
+      };
+      $("speed").addEventListener("input", showSpeed);
+      showSpeed();
+      $("play").addEventListener("click", () => {
+        if (!player) return;
+        if (player.state === "playing" || player.state === "waiting") player.pause();
+        else player.play();
+      });
+      $("step").addEventListener("click", () => player?.stepOnce());
+      $("restart").addEventListener("click", prepare);
+      onThemeChange(() => draw());
+
+      let last = performance.now();
+      function frame(now) {
+        player?.tick(now - last);
+        last = now;
+        draw(now);
+        requestAnimationFrame(frame);
+      }
+      try {
+        await prepare();
+        requestAnimationFrame(frame);
+      } catch (error) {
+        $("what").textContent = `Greška: ${error.message}`;
+      }
+    </script>
+  </body>
+</html>

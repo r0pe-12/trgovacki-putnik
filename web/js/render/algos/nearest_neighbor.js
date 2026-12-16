@@ -138,7 +138,7 @@ export default {
       if (!compact) {
         const shown = [...state.candidates].sort((a, b) => a[1] - b[1]).slice(0, MAX_DISTANCE_NOTES);
         for (const [city, distance] of shown) {
-          const [x, y] = lerpPoint(points, state.current, city, 0.5);
+          const [x, y] = lerpPoint(points, state.current, city, 0.6);
           stage.badge(stage.toScreen(x, y), len(state, distance), city === best[0] ? "muted" : "bare");
         }
       }
