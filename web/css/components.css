@@ -424,3 +424,34 @@
   color: var(--text-2);
   font-size: 14px;
 }
+
+/* Upućivanje na izvor („[1][4]”) i spisak izvora. */
+.ref {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  color: var(--text-3);
+  text-decoration: none;
+}
+.ref:hover {
+  color: var(--text);
+}
+.source-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  padding-left: 2.2em;
+  list-style: decimal;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+.source-list li::marker {
+  font-family: var(--font-mono);
+  color: var(--text-3);
+}
+.source-list li:target {
+  color: var(--text);
+}
+.source-list a {
+  overflow-wrap: anywhere;
+}

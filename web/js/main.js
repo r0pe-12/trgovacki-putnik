@@ -1,5 +1,6 @@
 // Ulaz stranice: tema, podaci, motor (poslije događaja load) i montiranje sekcija.
 
+import { loadContent } from "./content.js";
 import { createEngine } from "./engine/bridge.js";
 import { motion } from "./motion.js";
 import { initTheme } from "./theme.js";
@@ -68,6 +69,11 @@ async function boot() {
     app.registry = await loadJson(new URL("../data/registry.json", import.meta.url));
   } catch (error) {
     console.error("registry.json se nije učitao", error);
+  }
+  try {
+    app.content = await loadContent();
+  } catch (error) {
+    console.error("primjene.json se nije učitao", error);
   }
 
   // Motor se pravi tek poslije load, da uvod i fontovi krenu prije Pythona.

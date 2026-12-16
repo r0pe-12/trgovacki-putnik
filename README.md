@@ -83,6 +83,37 @@ Rezultati idu u `web/data/benchmarks.json` i `benchmarks/results.csv`, a slike u
 
 Pravila koja važe za sve: izjednačenja se razrješavaju manjim indeksom grada; poboljšanje se prihvata samo ako skraćuje rutu za više od 1e-9; sve funkcije vraćaju rutu u kanonskom obliku (počinje gradom 0, drugi grad ima manji indeks od posljednjeg); metaheuristike vraćaju najbolju nađenu rutu. MST garancija (najviše dvostruka dužina optimalne rute) važi za metrike `euclid` i `haversine`.
 
+### Svrha i primjena
+
+Čemu koji algoritam služi, gdje se koristi i koja struktura podataka nosi rješenje. Isti sadržaj stranica prikazuje u laboratoriji; izvor je `web/data/primjene.json`, a tabelu pravi `tools/build_primjene.py`. Brojevi u uglastim zagradama upućuju na spisak izvora ispod tabele.
+
+<!-- primjene:start -->
+<!-- Pravi tools/build_primjene.py iz web/data/primjene.json; ne mijenjati ručno. -->
+
+| Algoritam | Struktura podataka | Svrha | Primjena |
+|---|---|---|---|
+| Gruba sila | matrica udaljenosti | Provjerava sve rute, pa sigurno nalazi najkraću. Broj ruta raste kao (n−1)!, zato je upotrebljiva samo za sasvim male primjere. | Direktan postupak sa kojim se porede bolji: Held-Karp je dokazano brži od pregleda svih ruta. [3] |
+| Held-Karp | bitmaska kao skup, tabela dinamičkog programiranja, matrica udaljenosti | Nalazi najkraću rutu dinamičkim programiranjem po podskupovima gradova, u najviše oko n²·2ⁿ koraka, što je mnogo manje od pregleda svih ruta. | Tačno rješenje malih instanci. Njegova granica je i dalje najbolja poznata garancija vremena za opšti postupak, ali 100 gradova ostaje daleko van domašaja. [3] |
+| Grananje i ograničavanje | stek rekurzije, niz posjećenih, matrica udaljenosti | Uređen iscrpan pregled: skup ruta se dijeli na dijelove, a dio se odbacuje čim njegova donja granica nije bolja od rute koja je već nađena. | Metoda je nastala na trgovačkom putniku i navodi se među tačnim pristupima; srodna pretraga sa vraćanjem rješava Hamiltonov put, sudoku i problem n dama. [1][2][3] |
+| MST 2-aproksimacija | stablo kao niz roditelja, matrica udaljenosti | Gradi minimalno razapinjuće stablo i obilazi ga preskačući već posjećene gradove. Uz nejednakost trougla ruta je najviše dva puta duža od najkraće. | Kad treba dokazana granica kvaliteta. U praksi ga najbliži susjed i slični postupci nadmašuju, pa služi kao mjerilo i kao primjer algoritma sa garancijom. [4] |
+| Najbliži susjed | niz posjećenih, matrica udaljenosti | Iz trenutnog grada uvijek ide u najbliži neposjećeni. Najprostija i vrlo brza heuristika, složenosti O(n²). | Brzo početno rješenje za lokalnu pretragu. Na nasumičnim instancama ruta je u prosjeku oko 25 % iznad Held-Karpove donje granice. [2][4] |
+| Najjeftinije umetanje | ruta kao lista, matrica udaljenosti | Kreće od male rute i redom ubacuje preostale gradove, svaki na mjesto gdje najmanje produžava rutu. | Konstruktivni postupak za brzo izvodljivo rješenje koje se zatim popravlja; metode trgovačkog putnika tako daju dobra rješenja i u rutiranju vozila. [2] |
+| 2-opt | ruta kao lista, matrica udaljenosti | Popravlja gotovu rutu: uklanja dvije grane i spaja dijelove drugačije kad je to kraće, sve dok nijedna takva zamjena više ne pomaže. | Uobičajen korak popravke poslije konstruktivne heuristike i potez na kojem rade tabu pretraga i simulirano kaljenje; na nasumičnim instancama oko 5 % iznad Held-Karpove granice. [2][4] |
+| Simulirano kaljenje | ruta kao lista, matrica udaljenosti | Nasumična lokalna pretraga koja ponekad prihvati i lošiji potez, sve rjeđe kako „temperatura” pada, pa ne ostaje zarobljena u prvom lokalnom minimumu. | Uvedeno za fizičko projektovanje računara: podjelu kola na čipove, raspored komponenti i ožičavanje; na trgovačkom putniku je isprobano na više hiljada gradova. [5] |
+| Kolonija mrava | matrica feromona, matrica udaljenosti | Mravi grade rute birajući grane prema tragu feromona i blizini gradova; trag isparava i pojačava se na granama kratkih ruta, pa kolonija postepeno nalazi bolje. | Autori su postupak primijenili i na asimetričnog trgovačkog putnika, kvadratni problem dodjele i raspoređivanje poslova po mašinama (job-shop). [6] |
+
+Izvori:
+
+1. GeeksforGeeks, „Real-life Applications of Data Structures and Algorithms (DSA)”, GeeksforGeeks, posljednja izmjena 3. 10. 2025.. <https://www.geeksforgeeks.org/real-time-application-of-data-structures/> (pročitano 16. 12. 2026.)
+2. R. Matai, S. P. Singh, M. L. Mittal, „Traveling Salesman Problem: an Overview of Applications, Formulations, and Solution Approaches”, u: D. Davendra (ur.), Traveling Salesman Problem, Theory and Applications, InTech, 2010, DOI 10.5772/12909. <https://www.intechopen.com/chapters/12736> (pročitano 16. 12. 2026.)
+3. D. L. Applegate, R. E. Bixby, V. Chvátal, W. J. Cook, „The Traveling Salesman Problem: A Computational Study, poglavlje 1 „The Problem””, Princeton University Press, 2006; pročitano prvo poglavlje koje izdavač daje kao uzorak. <http://assets.press.princeton.edu/chapters/s8451.pdf> (pročitano 16. 12. 2026.)
+4. D. S. Johnson, L. A. McGeoch, „The Traveling Salesman Problem: A Case Study in Local Optimization”, u: E. H. L. Aarts, J. K. Lenstra (ur.), Local Search in Combinatorial Optimization, John Wiley and Sons, 1997, str. 215–310; pročitana preliminarna verzija od 20. 11. 1995.. <https://www.cs.ubc.ca/~hutter/previous-earg/EmpAlgReadingGroup/TSP-JohMcg97.pdf> (pročitano 16. 12. 2026.)
+5. S. Kirkpatrick, C. D. Gelatt, M. P. Vecchi, „Optimization by Simulated Annealing”, Science, 220(4598), 1983, str. 671–680. <https://www2.stat.duke.edu/~scs/Courses/Stat376/Papers/TemperAnneal/KirkpatrickAnnealScience1983.pdf> (pročitano 16. 12. 2026.)
+6. M. Dorigo, V. Maniezzo, A. Colorni, „The Ant System: Optimization by a colony of cooperating agents”, IEEE Transactions on Systems, Man, and Cybernetics, Part B, 26(1), 1996, str. 1–13. <https://www.cs.unibo.it/babaoglu/courses/cas05-06/tutorials/Ant_Colony_Optimization.pdf> (pročitano 16. 12. 2026.)
+7. Wikipedia, „Bit array”, Wikipedia, verzija od 2. 8. 2026. (revid 1367290989). <https://en.wikipedia.org/wiki/Bit_array> (pročitano 16. 12. 2026.)
+
+<!-- primjene:end -->
+
 ## Zašto `algorithms/` i `trace/`
 
 Svaki algoritam ima dva ulaza. `tsp/algorithms/<ime>.py` izlaže `solve(instance, **params)`: čistu i brzu implementaciju, koju mjere benchmarkovi i po kojoj se čita složenost. `tsp/trace/<ime>.py` izlaže `steps(instance, detail, **params)`: istu logiku kao generator koraka za animaciju i za `--trace`.

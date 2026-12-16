@@ -1,0 +1,389 @@
+{
+  "sources": [
+    {
+      "id": "gfg-ds",
+      "authors": "GeeksforGeeks",
+      "title": "Real-life Applications of Data Structures and Algorithms (DSA)",
+      "published": "GeeksforGeeks, posljednja izmjena 3. 10. 2025.",
+      "year": 2025,
+      "url": "https://www.geeksforgeeks.org/real-time-application-of-data-structures/",
+      "accessed": "2026-12-16"
+    },
+    {
+      "id": "matai-2010",
+      "authors": "R. Matai, S. P. Singh, M. L. Mittal",
+      "title": "Traveling Salesman Problem: an Overview of Applications, Formulations, and Solution Approaches",
+      "published": "u: D. Davendra (ur.), Traveling Salesman Problem, Theory and Applications, InTech, 2010, DOI 10.5772/12909",
+      "year": 2010,
+      "url": "https://www.intechopen.com/chapters/12736",
+      "accessed": "2026-12-16"
+    },
+    {
+      "id": "applegate-2006",
+      "authors": "D. L. Applegate, R. E. Bixby, V. Chvátal, W. J. Cook",
+      "title": "The Traveling Salesman Problem: A Computational Study, poglavlje 1 „The Problem”",
+      "published": "Princeton University Press, 2006; pročitano prvo poglavlje koje izdavač daje kao uzorak",
+      "year": 2006,
+      "url": "http://assets.press.princeton.edu/chapters/s8451.pdf",
+      "accessed": "2026-12-16"
+    },
+    {
+      "id": "johnson-mcgeoch-1997",
+      "authors": "D. S. Johnson, L. A. McGeoch",
+      "title": "The Traveling Salesman Problem: A Case Study in Local Optimization",
+      "published": "u: E. H. L. Aarts, J. K. Lenstra (ur.), Local Search in Combinatorial Optimization, John Wiley and Sons, 1997, str. 215–310; pročitana preliminarna verzija od 20. 11. 1995.",
+      "year": 1997,
+      "url": "https://www.cs.ubc.ca/~hutter/previous-earg/EmpAlgReadingGroup/TSP-JohMcg97.pdf",
+      "accessed": "2026-12-16"
+    },
+    {
+      "id": "kirkpatrick-1983",
+      "authors": "S. Kirkpatrick, C. D. Gelatt, M. P. Vecchi",
+      "title": "Optimization by Simulated Annealing",
+      "published": "Science, 220(4598), 1983, str. 671–680",
+      "year": 1983,
+      "url": "https://www2.stat.duke.edu/~scs/Courses/Stat376/Papers/TemperAnneal/KirkpatrickAnnealScience1983.pdf",
+      "accessed": "2026-12-16"
+    },
+    {
+      "id": "dorigo-1996",
+      "authors": "M. Dorigo, V. Maniezzo, A. Colorni",
+      "title": "The Ant System: Optimization by a colony of cooperating agents",
+      "published": "IEEE Transactions on Systems, Man, and Cybernetics, Part B, 26(1), 1996, str. 1–13",
+      "year": 1996,
+      "url": "https://www.cs.unibo.it/babaoglu/courses/cas05-06/tutorials/Ant_Colony_Optimization.pdf",
+      "accessed": "2026-12-16"
+    },
+    {
+      "id": "wiki-bit-array",
+      "authors": "Wikipedia",
+      "title": "Bit array",
+      "published": "Wikipedia, verzija od 2. 8. 2026. (revid 1367290989)",
+      "year": 2026,
+      "url": "https://en.wikipedia.org/wiki/Bit_array",
+      "accessed": "2026-12-16"
+    }
+  ],
+  "problem": {
+    "purpose": "Naći redosljed kojim se svi gradovi obiđu tačno jednom, uz povratak na polazište, tako da ukupna cijena puta bude najmanja. Zadatak se lako opisuje, a teško rješava, pa je postao poligon na kojem se isprobavaju nove ideje u optimizaciji.",
+    "applications": [
+      {
+        "id": "delivery",
+        "name": "Dostava i logistika",
+        "text": "Vozilo kreće iz skladišta, obilazi sve kupce i vraća se; traži se redosljed sa najmanjim ukupnim putem. Isti zadatak je sakupljanje naručene robe po policama skladišta.",
+        "sources": [
+          "matai-2010",
+          "applegate-2006"
+        ],
+        "map": true
+      },
+      {
+        "id": "vehicle_routing",
+        "name": "Rutiranje vozila",
+        "text": "Kad vozila ima više, kupci se dijele po vozilima. Bez ograničenja kapaciteta i roka to je putnik sa više trgovaca, a metode trgovačkog putnika daju dobra rješenja i uz ta ograničenja.",
+        "sources": [
+          "matai-2010"
+        ],
+        "map": false
+      },
+      {
+        "id": "pcb_drilling",
+        "name": "Bušenje štampanih ploča",
+        "text": "Mašina buši rupe u štampanoj ploči. Gradovi su rupe istog prečnika, a udaljenost je vrijeme pomjeranja glave bušilice; kraći obilazak znači kraće bušenje.",
+        "sources": [
+          "matai-2010",
+          "johnson-mcgeoch-1997"
+        ],
+        "map": false
+      },
+      {
+        "id": "robot_paths",
+        "name": "Putanje robota i mašina",
+        "text": "Uređaj koji mora stati na mnogo položaja, kao difraktometar pri snimanju kristala ili bespilotna letjelica u misiji, gubi vrijeme na pomjeranje; redosljed položaja je trgovački putnik.",
+        "sources": [
+          "matai-2010",
+          "johnson-mcgeoch-1997"
+        ],
+        "map": false
+      },
+      {
+        "id": "job_sequencing",
+        "name": "Redosljed poslova u proizvodnji",
+        "text": "U valjaonici čelika nalozi su gradovi, a udaljenost je trošak prelaska sa jednog naloga na sljedeći; najkraći obilazak daje raspored proizvodnje sa najmanjim troškom podešavanja.",
+        "sources": [
+          "matai-2010"
+        ],
+        "map": false
+      }
+    ]
+  },
+  "structures": [
+    {
+      "id": "distance_matrix",
+      "name": "Matrica udaljenosti",
+      "what": "Tabela n × n u kojoj na mjestu (i, j) stoji udaljenost između gradova i i j, izračunata jednom, prije početka algoritma.",
+      "why": "Svaki algoritam istu udaljenost traži mnogo puta; čitanje iz matrice je jedan korak, bez ponovnog računanja.",
+      "in_practice": [
+        {
+          "text": "Matrice (dvodimenzionalni nizovi) nose sliku pri obradi slike, a i ekran je višedimenzionalni niz piksela.",
+          "sources": [
+            "gfg-ds"
+          ]
+        },
+        {
+          "text": "Matricama se predstavljaju stvarni podaci u statistici i naučnim proračunima.",
+          "sources": [
+            "gfg-ds"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "route_list",
+      "name": "Ruta kao lista",
+      "what": "Niz gradova redom kojim se obilaze; posljednji grad se spaja sa prvim.",
+      "why": "Umetanje grada i obrtanje dijela rute (2-opt zamjena) su proste operacije nad listom, a dužina se mijenja samo tamo gdje su grane zamijenjene.",
+      "in_practice": [
+        {
+          "text": "Niz je najprostija struktura: kontakti u telefonu i rang-lista igre čuvaju se kao niz.",
+          "sources": [
+            "gfg-ds"
+          ]
+        },
+        {
+          "text": "Povezana lista stoji iza prelaska na prethodnu i sljedeću sliku u pregledaču slika i pjesmu u plejeru.",
+          "sources": [
+            "gfg-ds"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bitmask_set",
+      "name": "Bitmaska kao skup",
+      "what": "Cio broj u kojem bit k kaže da li je grad k u skupu, pa cio skup gradova staje u jedan broj.",
+      "why": "Held-Karp obilazi sve podskupove gradova: maska je ujedno i indeks u tabeli, a dodavanje grada u skup je jedna operacija nad bitovima.",
+      "in_practice": [
+        {
+          "text": "Nizovi bitova čuvaju grupe logičkih zastavica; Linux kernel ih koristi u redu prioriteta, a služe i za evidenciju zauzetih memorijskih stranica i sektora diska.",
+          "sources": [
+            "wiki-bit-array"
+          ]
+        },
+        {
+          "text": "Blumov filter, skup koji štedi memoriju uz malu vjerovatnoću greške, izgrađen je nad nizom bitova.",
+          "sources": [
+            "wiki-bit-array"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dp_table",
+      "name": "Tabela dinamičkog programiranja",
+      "what": "Ravan niz u kojem je za svaki par (skup posjećenih gradova, posljednji grad) upisana najmanja dužina takvog puta.",
+      "why": "Isti podzadatak se javlja u mnogo ruta; rezultat se upiše jednom, a kasnije samo čita, pa je koraka oko n²·2ⁿ umjesto (n−1)!.",
+      "in_practice": [
+        {
+          "text": "Dinamičko programiranje se navodi kod traženja najkraćeg puta od polazišta kroz niz odredišta u Google mapama.",
+          "sources": [
+            "gfg-ds"
+          ]
+        },
+        {
+          "text": "Nizovi su osnovni način da se podaci čuvaju u obliku tabele.",
+          "sources": [
+            "gfg-ds"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "recursion_stack",
+      "name": "Stek rekurzije",
+      "what": "Svako produženje djelimične rute je novi poziv funkcije na steku; povratak iz poziva vraća pretragu na prethodni grad.",
+      "why": "Pretraga u dubinu mora pamtiti put kojim je došla da bi se vratila i probala drugu granu; stek to čuva redom posljednji unutra, prvi napolje.",
+      "in_practice": [
+        {
+          "text": "Stek stoji iza rekurzije, virtuelnih mašina kao što je JVM i provjere uparenih zagrada u razvojnim okruženjima.",
+          "sources": [
+            "gfg-ds"
+          ]
+        },
+        {
+          "text": "Opcije za poništavanje i ponavljanje u programima za obradu teksta i istorija posjećenih stranica rade kao stek.",
+          "sources": [
+            "gfg-ds"
+          ]
+        },
+        {
+          "text": "Pretraga sa vraćanjem (backtracking) rješava sudoku, problem n dama i traženje Hamiltonovog puta u grafu.",
+          "sources": [
+            "gfg-ds"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "visited_array",
+      "name": "Niz posjećenih",
+      "what": "Niz od n logičkih vrijednosti: na mjestu k piše da li je grad k već u ruti.",
+      "why": "Pitanje da li je grad već posjećen postavlja se u svakom koraku; niz odgovara jednim čitanjem, bez pretrage rute.",
+      "in_practice": [
+        {
+          "text": "Nizovi se navode kod onlajn rezervacije karata, raspoređivanja procesa na procesoru i čuvanja mogućih poteza na šahovskoj tabli.",
+          "sources": [
+            "gfg-ds"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tree_parent_array",
+      "name": "Stablo kao niz roditelja",
+      "what": "Za svaki grad je upisan grad preko kojeg je spojen na stablo; n − 1 takvih veza čini minimalno razapinjuće stablo.",
+      "why": "Primov algoritam za svaki grad pamti samo najjeftiniju vezu sa stablom, pa je jedan niz dovoljan; iz njega se čita i redosljed obilaska stabla.",
+      "in_practice": [
+        {
+          "text": "Stabla nose hijerarhiju: sistem imena domena (DNS), pregled fajlova i foldera, DOM stranice u HTML-u; baze podataka ih koriste za indekse.",
+          "sources": [
+            "gfg-ds"
+          ]
+        },
+        {
+          "text": "Minimalno razapinjuće stablo, koje nalaze Primov i Kruskalov algoritam, rješava zadatak najjeftinije mreže puteva ili veza koja spaja sve gradove.",
+          "sources": [
+            "gfg-ds",
+            "applegate-2006"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pheromone_matrix",
+      "name": "Matrica feromona",
+      "what": "Tabela n × n u kojoj je za svaku granu upisana jačina traga koji su mravi ostavili u prethodnim iteracijama.",
+      "why": "Trag je zajedničko pamćenje kolonije: svaki mrav ga čita pri izboru sljedećeg grada, a poslije iteracije se mijenja na svim granama.",
+      "in_practice": [
+        {
+          "text": "U Ant System-u se jačina traga čuva za svaku granu (i, j); poslije svakog ciklusa trag dijelom ispari i pojača se na granama pređenih ruta.",
+          "sources": [
+            "dorigo-1996"
+          ]
+        },
+        {
+          "text": "Matrice se navode i kod seizmičkih istraživanja u geologiji i kod električnih kola.",
+          "sources": [
+            "gfg-ds"
+          ]
+        }
+      ]
+    }
+  ],
+  "algorithms": {
+    "brute_force": {
+      "purpose": "Provjerava sve rute, pa sigurno nalazi najkraću. Broj ruta raste kao (n−1)!, zato je upotrebljiva samo za sasvim male primjere.",
+      "use": "Direktan postupak sa kojim se porede bolji: Held-Karp je dokazano brži od pregleda svih ruta.",
+      "sources": [
+        "applegate-2006"
+      ],
+      "structures": [
+        "distance_matrix"
+      ]
+    },
+    "held_karp": {
+      "purpose": "Nalazi najkraću rutu dinamičkim programiranjem po podskupovima gradova, u najviše oko n²·2ⁿ koraka, što je mnogo manje od pregleda svih ruta.",
+      "use": "Tačno rješenje malih instanci. Njegova granica je i dalje najbolja poznata garancija vremena za opšti postupak, ali 100 gradova ostaje daleko van domašaja.",
+      "sources": [
+        "applegate-2006"
+      ],
+      "structures": [
+        "bitmask_set",
+        "dp_table",
+        "distance_matrix"
+      ]
+    },
+    "branch_and_bound": {
+      "purpose": "Uređen iscrpan pregled: skup ruta se dijeli na dijelove, a dio se odbacuje čim njegova donja granica nije bolja od rute koja je već nađena.",
+      "use": "Metoda je nastala na trgovačkom putniku i navodi se među tačnim pristupima; srodna pretraga sa vraćanjem rješava Hamiltonov put, sudoku i problem n dama.",
+      "sources": [
+        "applegate-2006",
+        "matai-2010",
+        "gfg-ds"
+      ],
+      "structures": [
+        "recursion_stack",
+        "visited_array",
+        "distance_matrix"
+      ]
+    },
+    "mst_approx": {
+      "purpose": "Gradi minimalno razapinjuće stablo i obilazi ga preskačući već posjećene gradove. Uz nejednakost trougla ruta je najviše dva puta duža od najkraće.",
+      "use": "Kad treba dokazana granica kvaliteta. U praksi ga najbliži susjed i slični postupci nadmašuju, pa služi kao mjerilo i kao primjer algoritma sa garancijom.",
+      "sources": [
+        "johnson-mcgeoch-1997"
+      ],
+      "structures": [
+        "tree_parent_array",
+        "distance_matrix"
+      ]
+    },
+    "nearest_neighbor": {
+      "purpose": "Iz trenutnog grada uvijek ide u najbliži neposjećeni. Najprostija i vrlo brza heuristika, složenosti O(n²).",
+      "use": "Brzo početno rješenje za lokalnu pretragu. Na nasumičnim instancama ruta je u prosjeku oko 25 % iznad Held-Karpove donje granice.",
+      "sources": [
+        "johnson-mcgeoch-1997",
+        "matai-2010"
+      ],
+      "structures": [
+        "visited_array",
+        "distance_matrix"
+      ]
+    },
+    "cheapest_insertion": {
+      "purpose": "Kreće od male rute i redom ubacuje preostale gradove, svaki na mjesto gdje najmanje produžava rutu.",
+      "use": "Konstruktivni postupak za brzo izvodljivo rješenje koje se zatim popravlja; metode trgovačkog putnika tako daju dobra rješenja i u rutiranju vozila.",
+      "sources": [
+        "matai-2010"
+      ],
+      "structures": [
+        "route_list",
+        "distance_matrix"
+      ]
+    },
+    "two_opt": {
+      "purpose": "Popravlja gotovu rutu: uklanja dvije grane i spaja dijelove drugačije kad je to kraće, sve dok nijedna takva zamjena više ne pomaže.",
+      "use": "Uobičajen korak popravke poslije konstruktivne heuristike i potez na kojem rade tabu pretraga i simulirano kaljenje; na nasumičnim instancama oko 5 % iznad Held-Karpove granice.",
+      "sources": [
+        "matai-2010",
+        "johnson-mcgeoch-1997"
+      ],
+      "structures": [
+        "route_list",
+        "distance_matrix"
+      ]
+    },
+    "simulated_annealing": {
+      "purpose": "Nasumična lokalna pretraga koja ponekad prihvati i lošiji potez, sve rjeđe kako „temperatura” pada, pa ne ostaje zarobljena u prvom lokalnom minimumu.",
+      "use": "Uvedeno za fizičko projektovanje računara: podjelu kola na čipove, raspored komponenti i ožičavanje; na trgovačkom putniku je isprobano na više hiljada gradova.",
+      "sources": [
+        "kirkpatrick-1983"
+      ],
+      "structures": [
+        "route_list",
+        "distance_matrix"
+      ]
+    },
+    "ant_colony": {
+      "purpose": "Mravi grade rute birajući grane prema tragu feromona i blizini gradova; trag isparava i pojačava se na granama kratkih ruta, pa kolonija postepeno nalazi bolje.",
+      "use": "Autori su postupak primijenili i na asimetričnog trgovačkog putnika, kvadratni problem dodjele i raspoređivanje poslova po mašinama (job-shop).",
+      "sources": [
+        "dorigo-1996"
+      ],
+      "structures": [
+        "pheromone_matrix",
+        "distance_matrix"
+      ]
+    }
+  }
+}
