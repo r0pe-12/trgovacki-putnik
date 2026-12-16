@@ -73,7 +73,12 @@ test("module_index_is_consistent", () => {
     assert.ok(Array.isArray(module.legend));
   }
   assert.equal(moduleFor("nema_ga"), null);
-  for (const name of ["nearest_neighbor", "brute_force", "held_karp", "two_opt"]) {
+  const all = [
+    "nearest_neighbor", "brute_force", "held_karp", "two_opt",
+    "branch_and_bound", "mst_approx", "cheapest_insertion", "simulated_annealing", "ant_colony",
+  ];
+  assert.equal(Object.keys(MODULES).length, all.length);
+  for (const name of all) {
     assert.ok(MODULES[name], `nema modula ${name}`);
   }
 });
@@ -241,6 +246,102 @@ test("nearest_neighbor_school_order", () => {
   const fixture = school("nearest_neighbor");
   const { state } = play(fixture);
   assert.equal(labelList(state.path, fixture.labels), "A, B, E, C, D");
+});
+
+const fixtureOf = (name) => FIXTURES.find((f) => f.name === name);
+
+test("branch_and_bound_school_numbers", () => {
+  const { module, state } = play(school("branch_and_bound"));
+  const nodes = cell(module, state, "PROŠIRENI ČVOROVI");
+  assert.equal(nodes.value, "28");
+  assert.equal(nodes.note, "puna pretraga: 64");
+  assert.equal(cell(module, state, "ODSJEČENE GRANE").value, "15");
+  assert.ok(Math.abs(state.best.length - 20.58) < 0.005);
+  assert.equal(cell(module, state, "NAJBOLJA DO SADA").value, "20,58");
+});
+
+test("branch_and_bound_keeps_last_30_pruned", () => {
+  const fixture = fixtureOf("branch_and_bound.r12");
+  const module = moduleFor("branch_and_bound");
+  const state = module.init(makeCtx(fixture));
+  const prune = fixture.steps.find((s) => s.type === "prune");
+  for (let i = 0; i < 100; i += 1) module.apply(state, prune);
+  assert.equal(state.prunedEdges.length, 30);
+});
+
+test("mst_approx_tree_then_walk", () => {
+  const fixture = school("mst_approx");
+  const n = fixture.points.length;
+  let sawVisit = false;
+  const { module, state } = play(fixture, {
+    each: (state, step) => {
+      if (step.type === "visit") sawVisit = true;
+      if (!sawVisit) assert.equal(state.path.length, 0);
+      else assert.equal(state.tree.length, n - 1);
+    },
+  });
+  assert.equal(state.tree.length, n - 1);
+  assert.equal(cell(module, state, "GRANE STABLA").value, "4 / 4");
+  assert.equal(cell(module, state, "OBIĐENO").value, "5 / 5");
+});
+
+test("mst_approx_dash_until_done", () => {
+  const fixture = school("mst_approx");
+  const module = moduleFor("mst_approx");
+  const state = module.init(makeCtx(fixture));
+  module.apply(state, fixture.steps[0]);
+  assert.equal(cell(module, state, "DUŽINA RUTE").value, "–");
+  assert.equal(cell(module, state, "GRANE STABLA").value, "1 / 4");
+});
+
+test("cheapest_insertion_school_numbers", () => {
+  const { module, state } = play(school("cheapest_insertion"));
+  assert.equal(cell(module, state, "UMETNUTO").value, "3 / 3");
+  assert.equal(cell(module, state, "DUŽINA RUTE").value, "20,58");
+});
+
+test("simulated_annealing_best_never_rises", () => {
+  for (const name of ["simulated_annealing.r12", "simulated_annealing.school"]) {
+    let previous = Infinity;
+    const { state } = play(fixtureOf(name), {
+      each: (state) => {
+        if (state.best) {
+          assert.ok(state.best.length <= previous + 1e-9, "najbolja dužina je porasla");
+          previous = state.best.length;
+        }
+        assert.ok(state.curve.length <= 400);
+      },
+    });
+    assert.ok(state.curve.length > 0);
+  }
+});
+
+test("simulated_annealing_curve_is_bounded", () => {
+  const fixture = fixtureOf("simulated_annealing.r12");
+  const module = moduleFor("simulated_annealing");
+  const state = module.init(makeCtx(fixture));
+  const accept = fixture.steps.find((s) => s.type === "accept");
+  for (let i = 1; i <= 5000; i += 1) {
+    module.apply(state, { ...accept, moves: i, accepted: i, length: accept.length + (i % 7) });
+    assert.ok(state.curve.length <= 400);
+  }
+  assert.ok(state.curve.length >= 200);
+  assert.equal(state.curve.at(-1).moves, 5000);
+});
+
+test("ant_colony_matrix_and_iterations", () => {
+  const fixture = school("ant_colony");
+  const n = fixture.points.length;
+  const { module, state } = play(fixture, {
+    each: (state, step) => {
+      if (step.type !== "iteration") return;
+      assert.equal(state.pheromone.length, n);
+      for (const row of state.pheromone) assert.equal(row.length, n);
+      assert.ok(state.maxPheromone > 0);
+    },
+  });
+  assert.equal(cell(module, state, "ITERACIJA").value, "5 / 5");
+  assert.equal(cell(module, state, "NAJBOLJA DUŽINA").value, "20,58");
 });
 
 test("label_list_shortens_long_routes", () => {
