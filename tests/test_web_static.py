@@ -1,6 +1,8 @@
 """Statičke provjere stranice: fontovi, bez spoljnih resursa, putanje, licence."""
 
+import json
 import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -109,3 +111,56 @@ def test_vendor_has_licenses():
     ):
         assert path.exists(), f"nedostaje {path.relative_to(ROOT)}"
         assert path.read_text(encoding="utf-8").strip(), f"{path.relative_to(ROOT)} je prazan"
+
+
+def test_root_redirect():
+    text = (ROOT / "index.html").read_text(encoding="utf-8")
+    assert '<meta http-equiv="refresh" content="0; url=web/">' in text
+    assert re.search(r'<a\b[^>]*\bhref="web/"', text), "nema veze na web/"
+
+
+def test_every_algorithm_has_module_and_pseudocode():
+    registry = json.loads((WEB / "data" / "registry.json").read_text(encoding="utf-8"))
+    names = [a["name"] for a in registry["algorithms"]]
+    assert len(names) == 9
+    for name in names:
+        assert (WEB / "js" / "render" / "algos" / f"{name}.js").exists(), f"nema modula za {name}"
+        assert (ROOT / "pseudocode" / f"{name}.txt").exists(), f"nema pseudokoda za {name}"
+
+
+def test_repo_files_tracked():
+    assert (ROOT / ".nojekyll").exists(), "bez .nojekyll GitHub Pages ne servira tsp/__init__.py"
+    # Pythonov keš nije dio stranice i treba da ostane ignorisan.
+    files = [
+        str(p.relative_to(ROOT))
+        for p in WEB.rglob("*")
+        if p.is_file() and "__pycache__" not in p.parts
+    ]
+    result = subprocess.run(
+        ["git", "check-ignore", "--stdin"],
+        cwd=ROOT,
+        input="\n".join(files),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    # 0: nešto je ignorisano; 1: ništa nije; ostalo je greška samog gita.
+    assert result.returncode in (0, 1), result.stderr
+    assert result.stdout.strip() == "", f"git ignoriše fajlove stranice:\n{result.stdout}"
+
+
+def test_no_private_paths():
+    paths = [ROOT / "README.md", ROOT / "index.html"]
+    for folder in (WEB, ROOT / "tools"):
+        paths += [
+            p
+            for p in folder.rglob("*")
+            if p.is_file()
+            and p.suffix in {".html", ".css", ".js", ".json", ".py", ".md", ".txt", ".svg"}
+            and "vendor" not in p.relative_to(ROOT).parts
+            and "__pycache__" not in p.parts
+        ]
+    for path in paths:
+        assert "/Users/" not in path.read_text(encoding="utf-8"), (
+            f"{path.relative_to(ROOT)}: privatna putanja"
+        )
