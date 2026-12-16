@@ -62,6 +62,12 @@ export function pairRoutes(fromPoints, toPoints, k = 128) {
   return { from, to };
 }
 
+// Broj tačaka za morf rute kroz n gradova: više gradova traži gušću liniju,
+// da se uglovi ne sijeku; gornja granica drži uparivanje (k² poređenja) kratkim.
+export function morphSamples(n) {
+  return Math.min(512, Math.max(128, 8 * n));
+}
+
 // Tačke za crtanje u trenutku t (0 je stara ruta, 1 nova).
 export function lerpRoute(pair, t) {
   if (t <= 0) return pair.from;

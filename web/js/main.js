@@ -97,6 +97,10 @@ async function boot() {
     if (!el || !module) continue;
     try {
       await module.mount(el, app);
+      // Sekcija ulazi kad prvi put uđe u prikaz; uvod i kraj to rade sami.
+      if (id !== "uvod" && id !== "kraj") {
+        for (const part of el.querySelectorAll(":scope > .section-head, :scope > .section-body")) motion.reveal(part);
+      }
     } catch (error) {
       // Greška jedne sekcije ne smije oboriti ostale.
       console.error(`sekcija ${id} se nije montirala`, error);

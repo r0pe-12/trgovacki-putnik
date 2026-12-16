@@ -6,6 +6,7 @@ import { formatInt, plural } from "../format.js";
 import { createRouteView, el, icon, introFrame, loadIntroData, readout, routeLengthText, SWAP_MS } from "./intro.js";
 
 const CARD_WIDTH = 500;
+const DRAW_MS = 1600; // iscrtavanje rute
 
 export async function mount(section, app) {
   const body = section.querySelector(".section-body") ?? section;
@@ -50,9 +51,13 @@ export async function mount(section, app) {
   const inner = el("div", "hero-inner", card);
   const stage = el("div", "hero outro-stage", canvas, inner);
   body.append(stage);
+  // Naslov i tekst ulaze kao u uvodu.
+  app.motion?.stagger(card.children, { each: 80, distance: 16, duration: 600 });
 
   if (app.content?.sources) {
-    body.append(el("div", "outro-lit", el("p", "eyebrow", "Literatura"), renderSourceList(app.content)));
+    const lit = el("div", "outro-lit", el("p", "eyebrow", "Literatura"), renderSourceList(app.content));
+    body.append(lit);
+    app.motion?.reveal(lit);
   }
 
   if (!data) return;
@@ -72,5 +77,17 @@ export async function mount(section, app) {
       return { x, y: 64, w: Math.max(1, w - gutter - x), h: Math.max(1, h - 64 - 130) };
     },
   });
-  view.draw(introFrame(data, data.swaps.length * SWAP_MS));
+  // Konačna ruta se iscrta jednim potezom, od grada 0 ukrug, kad sekcija uđe u prikaz.
+  const final = introFrame(data, data.swaps.length * SWAP_MS);
+  const first = Math.max(0, final.order.indexOf(0));
+  const frame = { ...final, order: [...final.order.slice(first), ...final.order.slice(0, first)] };
+  const { motion } = app;
+  if (!motion || motion.reduced || !motion.gsap) {
+    view.draw(frame);
+    return;
+  }
+  view.draw({ ...frame, reveal: 0 });
+  motion.onEnter(stage, () => {
+    motion.tween(DRAW_MS, (t) => view.draw(t >= 1 ? frame : { ...frame, reveal: t }), { ease: "inOut" });
+  }, { threshold: 0.35 });
 }

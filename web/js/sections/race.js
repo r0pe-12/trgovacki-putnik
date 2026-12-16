@@ -15,6 +15,8 @@ const TIMEOUT_REASON = "prekinuto poslije 20 s";
 const LOW_WATER = 1500; // ispod ovoliko koraka u baferu traži se sljedeći paket
 const BATCH = 500;
 const DASH = "–";
+const ROLL_MS = 300;
+const ENTER_MS = 600; // ulaz u trku
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 // Koraci sa početka bafera čiji je work ≤ zadatog; uklanja ih iz bafera.
@@ -109,7 +111,7 @@ const citiesText = (n) => `${formatInt(n)} ${plural(n, "grad", "grada", "gradova
 const speedText = (speed) => `${formatNum(speed, Number.isInteger(speed) ? 0 : 2)}×`;
 
 export async function mount(el, app) {
-  const { engine, store, registry } = app;
+  const { engine, store, registry, motion } = app;
   const body = el.querySelector(".section-body") ?? el;
   if (!registry || !store) {
     body.append(h("p", { class: "notice", text: "Podaci stranice se nisu učitali, pa trka ne radi." }));
@@ -271,25 +273,31 @@ export async function mount(el, app) {
         lane.off.hint ? h("p", { class: "race-off-hint", text: lane.off.hint }) : null);
       lane.footEl.textContent = "";
       setStatusText(lane, "off");
-      for (const cell of lane.cells) cell.textContent = DASH;
+      for (const cell of lane.cells) motion.unroll(cell, DASH);
       return;
     }
     const p = lane.prepared;
     if (lane.final) {
       setStatusText(lane, "done");
       lane.footEl.textContent = `rad ${formatInt(lane.final.work)} · dužina ${len(lane.final.length)}`;
-      lane.cells[0].textContent = len(lane.final.length);
-      lane.cells[1].textContent = optimal === null ? DASH
-        : formatPercent(optimal > 0 ? (lane.final.length / optimal - 1) * 100 : 0, 1, { sign: true });
-      lane.cells[2].textContent = formatInt(lane.final.work);
+      // Red u tabeli se popuni odvrtanjem; „Do kraja” upisuje odmah.
+      const duration = lane.final.instant ? 0 : ROLL_MS;
+      motion.roll(lane.cells[0], lane.final.length, { format: len, from: 0, duration });
+      if (optimal === null) motion.unroll(lane.cells[1], DASH);
+      else {
+        motion.roll(lane.cells[1], optimal > 0 ? (lane.final.length / optimal - 1) * 100 : 0, {
+          format: (x) => formatPercent(x, 1, { sign: true }), from: 0, duration,
+        });
+      }
+      motion.roll(lane.cells[2], lane.final.work, { format: formatInt, from: 0, duration });
     } else if (p?.ok && (status === "running" || status === "paused")) {
       setStatusText(lane, "work");
       lane.footEl.textContent = lane.state?.step ? lane.module.raceLine(lane.state) : "još nije počeo";
-      for (const cell of lane.cells.slice(0, 3)) cell.textContent = "u toku";
+      for (const cell of lane.cells.slice(0, 3)) motion.unroll(cell, "u toku");
     } else {
       setStatusText(lane, status === "preparing" ? "wait" : "idle");
       lane.footEl.textContent = "";
-      for (const cell of lane.cells.slice(0, 3)) cell.textContent = DASH;
+      for (const cell of lane.cells.slice(0, 3)) motion.unroll(cell, DASH);
     }
     lane.cells[3].textContent = p?.ok ? formatMs(p.ms) : DASH;
     lane.dirty = true;
@@ -448,7 +456,7 @@ export async function mount(el, app) {
       if (lane.final) continue;
       lane.prepared.run.cancel();
       lane.buffer = [];
-      finish(lane, { order: lane.prepared.order, length: lane.prepared.length, work: lane.prepared.totalWork });
+      finish(lane, { order: lane.prepared.order, length: lane.prepared.length, work: lane.prepared.totalWork, instant: true });
     }
     clock.finishAt(maxExp);
     status = "done";
@@ -456,8 +464,59 @@ export async function mount(el, app) {
     renderControls();
   }
 
+  // Ulaz u trku: slika platna laboratorije se umnoži i svaka kopija ode u svoj panel.
+  function flyIn() {
+    if (motion.reduced || !motion.gsap) return;
+    const source = document.querySelector("#laboratorija canvas");
+    const targets = lanes.filter((lane) => !lane.off).map((lane) => lane.canvas.getBoundingClientRect());
+    if (!source || targets.length === 0) return;
+    let url;
+    try {
+      url = source.toDataURL();
+    } catch {
+      return;
+    }
+    let from = source.getBoundingClientRect();
+    if (!(from.width > 0) || from.bottom <= 0 || from.top >= window.innerHeight) {
+      // Laboratorija nije u prikazu: kopije kreću sa vrha sekcije trke.
+      const top = el.getBoundingClientRect();
+      const width = 320;
+      const height = from.width > 0 ? (width * from.height) / from.width : 200;
+      from = { left: top.left + (top.width - width) / 2, top: Math.max(top.top, 56), width, height };
+    }
+    const copies = targets.map(() => {
+      const copy = new Image();
+      copy.src = url;
+      copy.alt = "";
+      Object.assign(copy.style, {
+        position: "fixed", left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px`, height: `${from.height}px`,
+        transformOrigin: "0 0", pointerEvents: "none", zIndex: "40", background: "var(--surface)", borderRadius: "var(--r-md)",
+        willChange: "transform, opacity",
+      });
+      document.body.append(copy);
+      return copy;
+    });
+    motion.tween(ENTER_MS, (t) => {
+      copies.forEach((copy, i) => {
+        const to = targets[i];
+        const sx = 1 + (to.width / from.width - 1) * t;
+        const sy = 1 + (to.height / from.height - 1) * t;
+        copy.style.transform = `translate(${(to.left - from.left) * t}px, ${(to.top - from.top) * t}px) scale(${sx}, ${sy})`;
+        copy.style.opacity = String(Math.min(1, (1 - t) / 0.25));
+      });
+    }, {
+      ease: "inOut",
+      onDone() {
+        for (const copy of copies) copy.remove();
+      },
+    });
+  }
+
   function onMain() {
-    if (status === "idle" || status === "done") start();
+    if (status === "idle") {
+      start();
+      if (status === "preparing") flyIn();
+    } else if (status === "done") start();
     else if (status === "running") status = "paused";
     else if (status === "paused") status = "running";
     renderControls();

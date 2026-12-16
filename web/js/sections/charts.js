@@ -1,7 +1,7 @@
 // Sekcija „Mjerenja”: grafikoni (SVG) i tabele iz web/data/benchmarks.json. Radi bez motora.
 
 import { formatInt, formatNum } from "../format.js";
-import { groupMark } from "../groups.js";
+import { GROUPS, groupMark } from "../groups.js";
 import {
   decadeTicks, exponentOf, formatTime, linePath, linearScale, logScale, niceCeil, ratioRange,
   seriesFor, spreadLabels,
@@ -11,6 +11,9 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 const DASHES = ["", "8 5", "2 4"]; // redom unutar grupe: puna, crtice, tačke
 const TIME_X_TICKS = [4, 10, 20, 50, 100, 200, 500, 1000, 2000];
 const LIMIT_S = 60;
+const LINE_MS = 900; // iscrtavanje linija jedne grupe
+const GROUP_GAP_MS = 150; // razmak između grupa
+const ROLL_MS = 300;
 const TSPLIB = ["eil51", "berlin52", "kroA100", "ch150", "kroA200"];
 const THEORY = {
   brute_force: "n do n + 1",
@@ -240,10 +243,14 @@ function growthTables(bench, algos, focus) {
     if (formula) span.append(" · ", h("span", "chart-formula", formula));
     return span;
   };
-  const addRow = (body, algo, measured) => {
+  const rollers = []; // { group, cell, render(t) }: izmjerene vrijednosti koje se odvrte uz svoju liniju
+  const addRow = (body, algo, values, digits) => {
     const row = h("tr");
     row.tabIndex = 0;
-    row.append(nameCell(algo, { sample: true }), h("td", "num", measured), h("td", "num chart-theory", THEORY[algo.name] ?? ""));
+    const render = (t) => values.map((value) => formatNum(value * t, digits)).join("–");
+    const cell = h("td", "num", values.length > 0 ? render(1) : "–");
+    if (values.length > 0) rollers.push({ group: algo.group, cell, render });
+    row.append(nameCell(algo, { sample: true }), cell, h("td", "num chart-theory", THEORY[algo.name] ?? ""));
     row.addEventListener("pointerenter", () => focus(algo.name));
     row.addEventListener("pointerleave", () => focus(null));
     row.addEventListener("focus", () => focus(algo.name));
@@ -255,12 +262,12 @@ function growthTables(bench, algos, focus) {
   for (const algo of algos.filter((a) => a.exact)) {
     const range = ratioRange(bench.growth, algo.name);
     const digits = range && range.max < 3 ? 2 : 1;
-    addRow(exact.body, algo, range ? `${formatNum(range.min, digits)}–${formatNum(range.max, digits)}` : "–");
+    addRow(exact.body, algo, range ? [range.min, range.max] : [], digits);
   }
   const poly = table([head("Polinomski", "eksponent"), "Izmjereno", "Teorija"]);
   for (const algo of algos.filter((a) => !a.exact)) {
     const exponent = exponentOf(bench.growth, algo.name);
-    addRow(poly.body, algo, exponent === null ? "–" : formatNum(exponent, 2));
+    addRow(poly.body, algo, exponent === null ? [] : [exponent], 2);
   }
   exact.el.classList.add("chart-table--growth");
   poly.el.classList.add("chart-table--growth");
@@ -276,7 +283,41 @@ function growthTables(bench, algos, focus) {
     if (bnb) text += ` Grananje i ograničavanje staje na n = ${bnb.n}, jer bi sljedeća veličina prešla ${LIMIT_S} sekundi.`;
     box.append(h("p", "chart-note", text));
   }
-  return box;
+  return { el: box, rollers };
+}
+
+// Linije se iscrtavaju s lijeva nadesno kad grafikon prvi put uđe u prikaz: grupa
+// po grupa, prvo tačni. Vraća false kad se ne animira (linije su odmah tu).
+let clipCount = 0;
+function drawIn(root, motion, onGroup = () => {}) {
+  const series = [...root.querySelectorAll(".chart-series")];
+  if (!motion || motion.reduced || !motion.gsap || series.length === 0) return false;
+  const order = GROUPS.map((group) => group.key).filter((key) => series.some((g) => g.dataset.group === key));
+  for (const g of series) g.style.visibility = "hidden";
+  motion.onEnter(root, () => {
+    const defs = s("defs");
+    series[0].ownerSVGElement.prepend(defs);
+    for (const g of series) {
+      const box = g.getBBox();
+      const rect = s("rect", { x: box.x - 8, y: box.y - 8, width: 0, height: box.height + 16 });
+      clipCount += 1;
+      const clip = s("clipPath", { id: `chart-clip-${clipCount}` });
+      clip.append(rect);
+      defs.append(clip);
+      g.setAttribute("clip-path", `url(#${clip.id})`);
+      g.style.visibility = "";
+      motion.tween(LINE_MS, (t) => rect.setAttribute("width", String((box.width + 16) * t)), {
+        ease: "inOut",
+        delay: order.indexOf(g.dataset.group) * GROUP_GAP_MS,
+        onDone() {
+          g.removeAttribute("clip-path");
+          clip.remove();
+        },
+      });
+    }
+    order.forEach((key, i) => onGroup(key, i * GROUP_GAP_MS));
+  }, { threshold: 0.3 });
+  return true;
 }
 
 // ── Odstupanje na malim instancama ───────────────────────────────────────────
@@ -411,17 +452,32 @@ export async function mount(el, app) {
   el.querySelector(".section-head")?.append(lead);
 
   const time = timeChart(bench, algos);
+  const growth = growthTables(bench, algos, time.focus);
   const top = h("div", "charts-top");
   top.append(
     block("Vrijeme rješavanja u zavisnosti od broja gradova", "Obje ose su logaritamske: prava linija znači stepeni rast, a linija koja se savija naviše eksponencijalni.", time.el),
-    growthTables(bench, algos, time.focus),
+    growth.el,
   );
 
   const smallNs = bench.quality_small.map((row) => row.n);
+  const quality = qualityChart(bench, algos);
   const bottom = h("div", "charts-bottom");
   bottom.append(
-    block("Odstupanje od optimuma na malim instancama", `Prosjek u procentima; optimum računa Held-Karp, n = ${Math.min(...smallNs)} do ${Math.max(...smallNs)}.`, qualityChart(bench, algos)),
+    block("Odstupanje od optimuma na malim instancama", `Prosjek u procentima; optimum računa Held-Karp, n = ${Math.min(...smallNs)} do ${Math.max(...smallNs)}.`, quality),
     block("Odstupanje na TSPLIB instancama", "Procenti iznad objavljenog optimuma; uz slučajnost prosjek ± st. odstupanje preko 10 sjemena.", tsplibTable(bench, algos)),
   );
   body.append(top, bottom);
+
+  // Izmjereni eksponenti i odnosi se odvrte kad se linija njihove grupe iscrta.
+  const { motion } = app;
+  const rolling = drawIn(time.el, motion, (group, delay) => {
+    for (const item of growth.rollers) {
+      if (item.group !== group) continue;
+      motion.tween(ROLL_MS, (t) => {
+        item.cell.textContent = item.render(t);
+      }, { delay: delay + LINE_MS - ROLL_MS });
+    }
+  });
+  if (rolling) for (const item of growth.rollers) item.cell.textContent = item.render(0);
+  drawIn(quality, motion);
 }

@@ -8,6 +8,7 @@ import { GROUPS, groupMark } from "../groups.js";
 import { LIMITS, canRun } from "../limits.js";
 import { createPlayer } from "../player.js";
 import { moduleFor } from "../render/algos/index.js";
+import { lerpRoute, morphSamples, pairRoutes } from "../render/morph.js";
 import { createStage } from "../render/stage.js";
 import { cssVar, onThemeChange } from "../theme.js";
 import { paramControls, paramsFor, runPlan } from "./lab.js";
@@ -24,6 +25,9 @@ const LABEL_LEFT = new Set(["Herceg Novi", "Kolašin", "Budva", "Plužine", "Dan
 const LABEL_TOP = new Set(["Tivat"]);
 const DEBOUNCE_MS = 250;
 const PLAY_SPEED = 180;
+const MORPH_PLAY_SPEED = 1024;
+const MORPH_MS = 500;
+const DOT_MS = 150;
 const BUDGET = 300;
 const HIT_RADIUS = 12;
 const GRID_DEG = 0.5;
@@ -73,7 +77,7 @@ const degrees = (value, letter) => `${formatNum(value, Number.isInteger(value) ?
 
 export async function mount(el, app) {
   const body = el.querySelector(".section-body") ?? el;
-  const { registry, engine, content } = app;
+  const { registry, engine, content, motion } = app;
   let data;
   try {
     if (!registry) throw new Error("registry.json");
@@ -113,6 +117,8 @@ export async function mount(el, app) {
   let timer = null;
   let finished = false;
   let dirty = true;
+  const dots = new Map(); // grad → { s, anim }: koliko je tačka popunjena dok raste (0 do 1)
+  let ghost = null; // { points, group, pair, t, anim }: stara ruta koja prelazi u novu
 
   // ── Elementi ──────────────────────────────────────────────────────────────
   const canvas = h("canvas", { "aria-label": "Karta Crne Gore sa gradovima i rutom" });
@@ -237,7 +243,7 @@ export async function mount(el, app) {
   }
 
   function clearResult() {
-    kmValue.textContent = "–";
+    motion.unroll(kmValue, "–");
     compareEl.replaceChildren();
     legsEl.replaceChildren();
     setStale(false);
@@ -253,6 +259,13 @@ export async function mount(el, app) {
           h("span", { class: "map-leg-name", text: `${cities[chosen[leg.from]].name} – ${cities[chosen[leg.to]].name}` }),
           h("span", { class: "num", text: km(leg.km) }))),
     );
+    // Redovi se popunjavaju jedan za drugim.
+    [...legsEl.children].forEach((row, i) => {
+      row.style.opacity = "0";
+      motion.tween(180, (t) => {
+        row.style.opacity = t >= 1 ? "" : String(t);
+      }, { delay: i * 40 });
+    });
   }
 
   function renderCompare(rows, length) {
@@ -367,21 +380,27 @@ export async function mount(el, app) {
     cities.forEach((_, i) => {
       if (i === origin) return;
       const [x, y] = stage.toScreen(world[i][0], world[i][1]);
-      g.beginPath();
-      if (stops.has(i)) {
-        g.arc(x, y, 4, 0, 2 * Math.PI);
-        g.fillStyle = text;
-        g.fill();
-        g.lineWidth = 1.5;
-        g.strokeStyle = back;
-      } else {
+      // s: 0 je prazna tačka, 1 izabrana; između raste i puni se (150 ms).
+      const s = dots.get(i)?.s ?? (stops.has(i) ? 1 : 0);
+      g.lineWidth = 1.5;
+      if (s < 1) {
+        g.beginPath();
         g.arc(x, y, 3.5, 0, 2 * Math.PI);
         g.fillStyle = back;
         g.fill();
-        g.lineWidth = 1.5;
         g.strokeStyle = ring;
+        g.stroke();
       }
-      g.stroke();
+      if (s > 0) {
+        g.beginPath();
+        g.arc(x, y, 4 * s, 0, 2 * Math.PI);
+        g.fillStyle = text;
+        g.fill();
+        if (s >= 1) {
+          g.strokeStyle = back;
+          g.stroke();
+        }
+      }
     });
     // Polazište: kvadrat 14 px sa ivicom boje grupe.
     const [x, y] = stage.toScreen(world[origin][0], world[origin][1]);
@@ -392,13 +411,73 @@ export async function mount(el, app) {
     g.strokeRect(x - 6, y - 6, 12, 12);
   }
 
+  // Stara ruta čeka novu, pa prelazi u nju; boja prelazi u boju nove grupe.
+  function drawGhost() {
+    const line = ghost.pair ? lerpRoute(ghost.pair, ghost.t) : ghost.points;
+    stage.polyline(line, "route-final", { closed: true, group: ghost.group });
+    if (ghost.pair) stage.withAlpha(ghost.t, () => stage.polyline(line, "route-final", { closed: true }));
+  }
+
+  function dropGhost() {
+    ghost?.anim?.cancel();
+    ghost = null;
+    dirty = true;
+  }
+
+  // Pri promjeni algoritma gotova ruta ostaje na karti dok nova ne stigne.
+  function keepGhost(group) {
+    if (motion.reduced) return dropGhost();
+    const order = finished ? (current?.state.best?.order ?? finalOrder) : null;
+    if (order) {
+      ghost?.anim?.cancel();
+      ghost = { points: order.map((k) => world[chosen[k]]), group, pair: null, t: 0, anim: null };
+    } else if (ghost?.pair) {
+      // Novi izbor usred prelaza: nastavlja se od linije koja je na karti.
+      ghost.anim?.cancel();
+      ghost = { points: lerpRoute(ghost.pair, ghost.t), group: ghost.group, pair: null, t: 0, anim: null };
+    }
+    return undefined;
+  }
+
+  function morphTo(order) {
+    const mine = ghost;
+    mine.pair = pairRoutes(mine.points, order.map((k) => world[chosen[k]]), morphSamples(chosen.length));
+    mine.anim = motion.tween(MORPH_MS, (t) => {
+      mine.t = t;
+      dirty = true;
+    }, {
+      ease: "inOut",
+      onDone() {
+        if (ghost === mine) ghost = null;
+        dirty = true;
+      },
+    });
+  }
+
+  function growDot(i, on) {
+    const dot = dots.get(i) ?? { s: on ? 0 : 1, anim: null };
+    dot.anim?.cancel();
+    dots.set(i, dot);
+    const from = dot.s;
+    const to = on ? 1 : 0;
+    dot.anim = motion.tween(DOT_MS, (t) => {
+      dot.s = from + (to - from) * t;
+      dirty = true;
+    }, {
+      onDone() {
+        if (dots.get(i) === dot) dots.delete(i);
+      },
+    });
+  }
+
   function draw() {
     if (stage.resize()) placeLabels();
     stage.clear();
     drawOutline();
     drawGrid();
     drawFurniture();
-    if (current) current.module.draw(stage, current.state, { t: 1, instant: true });
+    if (ghost) drawGhost();
+    else if (current) current.module.draw(stage, current.state, { t: 1, instant: true });
     else if (finalOrder) stage.route(finalOrder, "route-final");
     drawMarks();
   }
@@ -417,6 +496,7 @@ export async function mount(el, app) {
 
   // Poruka umjesto rezultata: nema šta da se računa ili motor ne radi.
   function idle(title, detail = "", action = null) {
+    dropGhost();
     clearResult();
     setMessage(title, detail, action);
   }
@@ -433,7 +513,8 @@ export async function mount(el, app) {
 
   function finish(mine, order, length, latlon) {
     finished = true;
-    kmValue.textContent = km(length);
+    motion.roll(kmValue, length, { format: km, from: 0 });
+    if (ghost) morphTo(order);
     renderLegs(order);
     setMessage();
     setStale(false);
@@ -522,13 +603,18 @@ export async function mount(el, app) {
           for (const step of steps) module.apply(state, step);
           dirty = true;
           if (state.done && !finished) finish(mine, state.best.order, state.best.length, latlon);
-          else if (!state.done) setMessage("Računam rutu…", module.raceLine(state));
+          else if (!state.done) {
+            setMessage("Računam rutu…", module.raceLine(state));
+            // Kilometri prate najbolju rutu dok raste.
+            if (!ghost && Number.isFinite(state.best?.length)) motion.roll(kmValue, state.best.length, { format: km, from: 0 });
+          }
         },
         onError(error) {
           if (mine === token) fail(error);
         },
       });
-      player.setSpeed(PLAY_SPEED);
+      // Uz morf se koraci ne crtaju, pa se ne čeka na njih.
+      player.setSpeed(ghost ? MORPH_PLAY_SPEED : PLAY_SPEED);
       player.play();
       dirty = true;
     } catch (error) {
@@ -553,15 +639,19 @@ export async function mount(el, app) {
     if (i === origin) return;
     if (stops.has(i)) stops.delete(i);
     else stops.add(i);
+    growDot(i, stops.has(i));
+    dropGhost();
     schedule();
   }
 
   originSelect.addEventListener("change", () => {
     origin = Number(originSelect.value);
     stops.delete(origin);
+    dropGhost();
     schedule();
   });
   algoSelect.addEventListener("change", () => {
+    keepGhost(stage.group);
     algo = algoSelect.value;
     schedule();
   });

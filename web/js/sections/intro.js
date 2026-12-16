@@ -149,7 +149,18 @@ export function createRouteView(canvas, { data, area, lineWidth = 1.75, trace = 
     ctx.strokeStyle = color("--g-local");
     ctx.lineWidth = lineWidth;
     const swap = frame.phase === "rest" ? null : data.swaps[frame.swapIndex];
-    if (!swap) {
+    if (!swap && frame.reveal !== undefined && frame.reveal < 1) {
+      // Ruta se iscrtava jednim potezom: samo dio dužine, od prvog grada u redosljedu.
+      const loop = [...frame.order, frame.order[0]].map((i) => screen[i]);
+      const lengths = loop.slice(1).map((p, i) => Math.hypot(p[0] - loop[i][0], p[1] - loop[i][1]));
+      let left = lengths.reduce((sum, x) => sum + x, 0) * Math.max(0, frame.reveal);
+      const shown = [loop[0]];
+      for (let i = 0; i < lengths.length && left > 0; i += 1) {
+        shown.push(left >= lengths[i] ? loop[i + 1] : mix(loop[i], loop[i + 1], left / lengths[i]));
+        left -= lengths[i];
+      }
+      if (shown.length > 1) path(shown, false);
+    } else if (!swap) {
       path(frame.order.map((i) => screen[i]), true);
     } else {
       // Grane a–b i c–d nestaju: krajevi b i c klize jedan ka drugom (a–c i b–d nastaju).
@@ -212,6 +223,8 @@ export async function mount(section, app) {
   const hero = el("div", "hero", canvas, el("div", "hero-inner", card, read.root));
   body.append(hero);
   read.root.hidden = true;
+  // Naslov ulazi jednom, zatim tekst i dugmad.
+  app.motion?.stagger(card.children, { each: 80, distance: 16, duration: 600 });
 
   let data;
   try {
@@ -229,13 +242,18 @@ export async function mount(section, app) {
   read.root.hidden = false;
   setText(read.values[2], `${routeLengthText(data.initial_length)} · ${routeLengthText(data.final_length)}`);
 
+  let shownLength = null;
   const show = (time) => {
     const frame = introFrame(data, time);
     view.draw(frame);
     const done = frame.phase === "morph" ? frame.swapIndex + 1 : frame.swapIndex;
     const length = frame.phase === "morph" ? data.swaps[frame.swapIndex].length : frame.length;
     setText(read.values[0], `${formatInt(done)} / ${formatInt(count)}`);
-    setText(read.values[1], routeLengthText(length));
+    if (length !== shownLength) {
+      shownLength = length;
+      if (app.motion) app.motion.roll(read.values[1], length, { format: routeLengthText, duration: MORPH_MS });
+      else setText(read.values[1], routeLengthText(length));
+    }
   };
 
   // Petlja teče samo dok je sekcija u prikazu; razmak između sličica je ograničen,

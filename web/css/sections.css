@@ -763,7 +763,27 @@
   color: var(--text-3);
 }
 .lab-code {
+  position: relative;
   margin: 0 calc(-1 * var(--s-4));
+}
+/* Podloga istaknute linije: jedna, klizi sa linije na liniju (lab.js). */
+.lab-code-marker {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  padding: 0;
+  pointer-events: none;
+}
+.lab-code-marker[hidden] {
+  display: none;
+}
+.lab-code .code-line:not(.lab-code-marker) {
+  position: relative;
+}
+.lab-code .code-line.is-active:not(.lab-code-marker) {
+  background: transparent;
+  border-left-color: transparent;
 }
 .lab-code .code-text {
   white-space: pre-wrap;
@@ -1504,4 +1524,27 @@
   font-size: 13px;
   font-weight: 600;
   color: var(--text);
+}
+
+/* Pokret (zadatak 13): ono što ne ide kroz motion.js jer je čist CSS. */
+.map-chips .chip {
+  transition:
+    background-color 150ms ease-out,
+    border-color 150ms ease-out,
+    color 150ms ease-out;
+}
+.outro-card .btn-primary .icon {
+  transition: transform 120ms ease-out;
+}
+.outro-card .btn-primary:hover .icon {
+  transform: translate(2px, -2px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .map-chips .chip,
+  .outro-card .btn-primary .icon {
+    transition: none;
+  }
+  .outro-card .btn-primary:hover .icon {
+    transform: none;
+  }
 }

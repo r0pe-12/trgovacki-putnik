@@ -81,3 +81,10 @@ test("duplicate_neighbours_and_degenerate_routes_give_no_nan", () => {
   assert.ok(finite(lerpRoute(pairRoutes(point, SQUARE, 8), 0.5)));
   assert.deepEqual(resample([], 4), []);
 });
+
+test("morph_samples_grow_with_cities_within_bounds", async () => {
+  const { morphSamples } = await import("../js/render/morph.js");
+  assert.equal(morphSamples(5), 128);
+  assert.equal(morphSamples(30), 240);
+  assert.equal(morphSamples(200), 512);
+});

@@ -11,6 +11,8 @@ const LADDER = [5, 8, 10, 12, 15, 20];
 const LADDER_DIGITS = digitCount(routeCount(LADDER[LADDER.length - 1])); // 17
 const ROUTES_PER_SECOND = 1e6;
 const EDGE_MS = 150;
+const COUNT_MS = 500; // odvrtanje brojača ruta
+const BAR_MS = 300; // rast stupca u ljestvici
 const COUNT_SIZE = 112; // px; smanjuje se da broj stane u kolonu
 const MONO_ADVANCE = 0.6 - 4 / COUNT_SIZE; // širina znaka u em, sa razmakom slova
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -81,7 +83,7 @@ function schoolPanel(school, motion) {
   return panel;
 }
 
-function counter() {
+function counter(motion) {
   const title = el("p", "eyebrow");
   const number = el("p", "route-count");
   const input = el("input", "");
@@ -113,6 +115,35 @@ function counter() {
   const note = el("p", "problem-note");
   const root = el("div", "problem-count", title, number, slider, table, note);
 
+  const bars = new Map();
+  for (const [n, row] of rows) bars.set(n, row.querySelector(".ladder-bar"));
+  let shownLog = null; // log10 broja koji je na ekranu
+  let countAnim = null;
+  let barAnim = null;
+  // Cifre se odvrte do nove vrijednosti; međuvrijednosti idu po logaritmu, jer broj raste faktorijelno.
+  const rollCount = (n) => {
+    const target = routeCount(n);
+    const toLog = Math.log10(Number(target));
+    const fromLog = shownLog ?? toLog;
+    countAnim?.cancel();
+    countAnim = (motion?.tween ?? ((ms, cb) => cb(1)))(fromLog === toLog ? 0 : COUNT_MS, (t) => {
+      shownLog = fromLog + (toLog - fromLog) * t;
+      number.textContent = formatInt(t >= 1 ? target : BigInt(Math.round(10 ** shownLog)));
+      fit();
+    });
+  };
+  // Stubac izabranog reda naraste s lijeva.
+  const growBar = (n) => {
+    const bar = bars.get(n);
+    barAnim?.cancel();
+    for (const other of bars.values()) other.style.transform = "";
+    if (!bar || !motion) return;
+    bar.style.transformOrigin = "0 50%";
+    barAnim = motion.tween(BAR_MS, (t) => {
+      bar.style.transform = t >= 1 ? "" : `scaleX(${t})`;
+    });
+  };
+  let selected = null;
   const seconds = (n) => Number(routeCount(n)) / ROUTES_PER_SECOND;
   const fit = () => {
     const width = root.clientWidth;
@@ -123,14 +154,15 @@ function counter() {
   const update = () => {
     const n = Number(input.value);
     title.textContent = `Mogućih ruta za ${formatInt(n)} ${cities(n)}`;
-    number.textContent = formatInt(routeCount(n));
+    rollCount(n);
+    if (selected !== null && selected !== n) growBar(n);
+    selected = n;
     value.textContent = formatInt(n);
     input.style.setProperty("--fill", `${((n - MIN_N) / (MAX_N - MIN_N)) * 100}%`);
     for (const [rowN, row] of rows) row.classList.toggle("is-highlighted", rowN === n);
     let text = `Računar koji provjeri milion ruta u sekundi završio bi ${formatInt(n)} ${cities(n)} za ${formatDuration(seconds(n))}`;
     if (n !== 20) text += `, a 20 gradova za ${formatDuration(seconds(20))}`;
     note.textContent = `${text}.`;
-    fit();
   };
   input.addEventListener("input", update);
   new ResizeObserver(fit).observe(root);
@@ -158,6 +190,8 @@ export async function mount(section, app) {
     el("p", "", "Zadatak je lako izreći, a teško riješiti: broj mogućih ruta raste brže od svake stepene funkcije. Za n gradova ima ih (n − 1)! / 2, jer je svejedno odakle se kreće i u kom smjeru se ide."),
     el("p", "", "Zato postoje dvije vrste algoritama. Tačni uvijek nađu najkraću rutu, ali samo za mali broj gradova. Ostali rade brzo i za hiljade gradova, a rutu nađu približno."));
   if (app.registry?.school) text.append(schoolPanel(app.registry.school, app.motion));
-  body.append(el("div", "problem-top", text, counter()));
+  const count = counter(app.motion);
+  body.append(el("div", "problem-top", text, count));
+  app.motion?.reveal(count, { delay: 120 }); // kolone ulaze jedna za drugom
   if (app.content?.problem) body.append(applications(app.content));
 }

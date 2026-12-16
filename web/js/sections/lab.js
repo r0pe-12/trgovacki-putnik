@@ -10,6 +10,7 @@ import { LIMITS, MAX_CITIES, canRun, detailFor, exclusionMessage } from "../limi
 import { SPEEDS, createPlayer } from "../player.js";
 import { euclid } from "../render/algos/common.js";
 import { moduleFor } from "../render/algos/index.js";
+import { lerpRoute, morphSamples, pairRoutes } from "../render/morph.js";
 import { createStage } from "../render/stage.js";
 import { fitView } from "../render/transform.js";
 import { onThemeChange } from "../theme.js";
@@ -75,6 +76,24 @@ const HINT_EMPTY = "Dodaj gradove klikom na platno ili izaberi gotov raspored.";
 const SVG_NS = "http://www.w3.org/2000/svg";
 const FX_MS = { swap: 240 };
 const FX_DEFAULT_MS = 180;
+const ALGO_MS = 500; // morf pri promjeni algoritma
+const FADE_MS = 300; // stara ruta blijedi kad nema u šta da pređe
+const LINE_MS = 120; // linija pseudokoda
+const WHAT_MS = 100; // opis koraka
+const ROLL_MS = 300; // cifre u statistici
+
+// Tekst koji je broj u našem zapisu (razmak između hiljada, decimalni zarez).
+const SHOWN_NUMBER = /^[−-]?(?:\d{1,3}(?:\u00a0\d{3})+|\d+)(?:,(\d+))?$/;
+
+// Vrijednost statistike stiže kao tekst; ako je broj, odvrti se do njega.
+function rollText(motion, el, text, duration) {
+  const match = SHOWN_NUMBER.exec(text);
+  if (!match) return motion.unroll(el, text);
+  const decimals = match[1]?.length ?? 0;
+  const value = Number(text.replace(/\u00a0/g, "").replace("−", "-").replace(",", "."));
+  const format = (x) => (x === value ? text : decimals ? formatNum(x, decimals) : formatInt(Math.round(x)));
+  return motion.roll(el, value, { format, duration });
+}
 
 // Napomena ispod kontrola u bloku „Podešavanja”.
 function settingsNote(algo, title) {
@@ -181,6 +200,10 @@ export async function mount(el, app) {
   let frames = [];
   let codeLines = [];
   let activeLine = null;
+  let ghost = null; // { points, group, style, pair, t, anim }: ruta prethodnog algoritma
+  let markerAt = null; // { y, h } istaknute linije pseudokoda
+  let markerAnim = null;
+  let whatAnim = null;
 
   // ── Elementi ──────────────────────────────────────────────────────────────
   const presetButtons = new Map();
@@ -257,6 +280,7 @@ export async function mount(el, app) {
 
   const codePath = h("span", { class: "lab-code-path mono" });
   const codeEl = h("div", { class: "code lab-code" });
+  const codeMarker = h("div", { class: "code-line is-active lab-code-marker", "aria-hidden": "true", hidden: true });
   const codePanel = h("div", { class: "panel lab-code-panel" }, h("div", { class: "lab-panel-head" }, h("span", { class: "eyebrow", text: "Pseudokod" }), codePath), codeEl);
 
   const settingsBody = h("div", { class: "lab-settings-body" });
@@ -271,7 +295,16 @@ export async function mount(el, app) {
   const stage = createStage(canvas);
 
   // ── Prikaz ────────────────────────────────────────────────────────────────
-  function setWhat(title, detail = "", action = null) {
+  function setWhat(title, detail = "", action = null, fade = false) {
+    // Opis koraka se pretapa kad se promijeni naslov.
+    if (fade && title !== whatTitle.textContent) {
+      whatAnim?.cancel();
+      whatAnim = motion.tween(WHAT_MS, (t) => {
+        const opacity = t >= 1 ? "" : String(0.25 + 0.75 * t);
+        whatTitle.style.opacity = opacity;
+        whatDetail.style.opacity = opacity;
+      }, { ease: "linear" });
+    }
     whatTitle.textContent = title;
     whatDetail.textContent = detail;
     whatAction.hidden = !action;
@@ -346,7 +379,9 @@ export async function mount(el, app) {
   function renderCode() {
     const wanted = algo;
     codePath.textContent = `pseudocode/${algo}.txt`;
-    codeEl.replaceChildren();
+    codeEl.replaceChildren(codeMarker);
+    codeMarker.hidden = true;
+    markerAt = null;
     codeLines = [];
     activeLine = null;
     loadPseudocode(algo).then(
@@ -369,7 +404,27 @@ export async function mount(el, app) {
   function markLine(id) {
     if (id === activeLine) return;
     activeLine = id;
-    for (const line of codeLines) line.row.classList.toggle("is-active", line.id === id);
+    let row = null;
+    for (const line of codeLines) {
+      const on = line.id === id;
+      line.row.classList.toggle("is-active", on);
+      if (on) row = line.row;
+    }
+    // Podloga istaknute linije klizi na novu liniju.
+    markerAnim?.cancel();
+    codeMarker.hidden = !row;
+    if (!row) {
+      markerAt = null;
+      return;
+    }
+    const to = { y: row.offsetTop, h: row.offsetHeight };
+    const from = markerAt ?? to;
+    const place = (t) => {
+      markerAt = { y: from.y + (to.y - from.y) * t, h: from.h + (to.h - from.h) * t };
+      codeMarker.style.transform = `translateY(${markerAt.y}px)`;
+      codeMarker.style.height = `${markerAt.h}px`;
+    };
+    markerAnim = motion.tween(instant || from === to ? 0 : LINE_MS, place);
   }
 
   function controlValues() {
@@ -425,9 +480,11 @@ export async function mount(el, app) {
 
   function renderStats() {
     const cells = current ? current.module.stats(current.state) : null;
+    // Cifre se odvrte; što su koraci brži, to kraće, a iznad 8× se upisuju odmah.
+    const duration = instant ? 0 : Math.min(ROLL_MS, ROLL_MS / speed);
     statCells.forEach((cell, i) => {
       cell.label.textContent = cells?.[i].label ?? "";
-      cell.value.textContent = cells?.[i].value ?? "–";
+      rollText(motion, cell.value, cells?.[i].value ?? "–", duration);
       cell.note.textContent = cells?.[i].note ?? "";
       cell.note.hidden = !cells?.[i].note;
     });
@@ -444,7 +501,7 @@ export async function mount(el, app) {
     if (!current) return;
     const { module, state } = current;
     const text = module.describe(state, state.step);
-    setWhat(text.title, text.detail);
+    setWhat(text.title, text.detail, null, !instant);
     captionText.textContent = module.caption(state);
     markLine(state.step?.line ?? null);
     renderStats();
@@ -487,6 +544,16 @@ export async function mount(el, app) {
     stage.resize();
     stage.clear();
     stage.grid();
+    if (ghost?.pair) {
+      // Stara ruta prelazi u početnu rutu novog algoritma; boja i debljina se pretapaju.
+      const line = lerpRoute(ghost.pair, ghost.t);
+      stage.withAlpha(1 - ghost.t, () => stage.polyline(line, ghost.style, { closed: true, group: ghost.group }));
+      stage.withAlpha(ghost.t, () => stage.polyline(line, "route", { closed: true }));
+      stage.cities({});
+      stage.labels({});
+      return;
+    }
+    if (ghost) stage.withAlpha(1 - ghost.t, () => stage.polyline(ghost.points, ghost.style, { closed: true, group: ghost.group }));
     if (current) {
       const duration = FX_MS[current.state.step?.type] ?? FX_DEFAULT_MS;
       const t = motion?.reduced ? 1 : Math.min(1, (now - fxStart) / duration);
@@ -509,7 +576,47 @@ export async function mount(el, app) {
     frames = [];
   }
 
+  function dropGhost() {
+    ghost?.anim?.cancel();
+    ghost = null;
+    dirty = true;
+  }
+
+  // Ruta prethodnog algoritma ostaje na platnu dok se novi ne pripremi.
+  function keepGhost() {
+    const best = current?.state.best;
+    if (motion.reduced || !motion.gsap) return dropGhost();
+    if (!(best?.order?.length > 1)) return undefined;
+    ghost?.anim?.cancel();
+    ghost = {
+      points: best.order.map((i) => points[i]),
+      group: stage.group,
+      style: current.state.done ? "route-final" : "accent",
+      pair: null, t: 0, anim: null,
+    };
+    return undefined;
+  }
+
+  // 2-opt kreće od gotove rute, pa stara ruta prelazi u nju; inače stara izblijedi.
+  function releaseGhost(initialOrder) {
+    const mine = ghost;
+    if (!mine || mine.anim) return;
+    const morph = algo === "two_opt" && initialOrder?.length > 1;
+    if (morph) mine.pair = pairRoutes(mine.points, initialOrder.map((i) => points[i]), morphSamples(points.length));
+    mine.anim = motion.tween(morph ? ALGO_MS : FADE_MS, (t) => {
+      mine.t = t;
+      dirty = true;
+    }, {
+      ease: morph ? "inOut" : "out",
+      onDone() {
+        if (ghost === mine) ghost = null;
+        dirty = true;
+      },
+    });
+  }
+
   function idle(title, detail = "", action = null) {
+    dropGhost();
     layoutStage(false);
     setWhat(title, detail, action);
     captionText.textContent = "";
@@ -557,6 +664,7 @@ export async function mount(el, app) {
       }
       run = started;
       current = { module, state, ctx };
+      releaseGhost(initialOrder ?? params.initial ?? null);
       const withTable = Boolean(module.aside) && (module.hasTable?.(ctx) ?? true);
       layoutStage(withTable);
       if (withTable) module.aside.mount(asideEl, state);
@@ -572,6 +680,7 @@ export async function mount(el, app) {
           if (mine !== token) return;
           for (const step of steps) module.apply(state, step);
           instant = meta.instant;
+          if (ghost?.pair) dropGhost(); // koraci su krenuli; morf im ne smije zakloniti platno
           fxStart = performance.now();
           renderStep();
         },
@@ -630,6 +739,7 @@ export async function mount(el, app) {
     labels = nextLabels;
     baseView = view;
     preset = nextPreset;
+    dropGhost();
     store?.set({ points, labels, view, metric: "euclid", preset });
     prepare();
   }
@@ -650,6 +760,7 @@ export async function mount(el, app) {
 
   function chooseAlgo(name) {
     if (name === algo) return;
+    keepGhost();
     algo = name;
     drop();
     renderAlgo();
