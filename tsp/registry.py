@@ -4,10 +4,11 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from typing import Any
 
-from tsp.algorithms import brute_force, held_karp, nearest_neighbor, two_opt
+from tsp.algorithms import brute_force, held_karp, mst_approx, nearest_neighbor, two_opt
 from tsp.core import Tour
 from tsp.trace import brute_force as brute_force_trace
 from tsp.trace import held_karp as held_karp_trace
+from tsp.trace import mst_approx as mst_approx_trace
 from tsp.trace import nearest_neighbor as nearest_neighbor_trace
 from tsp.trace import two_opt as two_opt_trace
 
@@ -47,6 +48,16 @@ _ALL: list[AlgorithmInfo] = [
         exact=True,
         randomized=False,
         cli_max_n=22,
+    ),
+    AlgorithmInfo(
+        name="mst_approx",
+        title="MST 2-aproksimacija",
+        group="approx",
+        solve=mst_approx.solve,
+        steps=mst_approx_trace.steps,
+        exact=False,
+        randomized=False,
+        cli_max_n=None,
     ),
     AlgorithmInfo(
         name="nearest_neighbor",

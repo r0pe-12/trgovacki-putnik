@@ -1,0 +1,10 @@
+L1	stablo ← {grad 0}; ključ(v) ← d(0, v) i roditelj(v) ← 0 za svaki drugi grad v
+L2	dok stablo ne sadrži sve gradove:
+L3	    v ← grad van stabla sa najmanjim ključem
+L4	    dodaj granu (roditelj(v), v) u stablo
+L5	    za svaki grad u van stabla: ako je d(v, u) < ključ(u): ključ(u) ← d(v, u); roditelj(u) ← v
+L6	za svaki grad v u preorder obilasku stabla iz grada 0 (djeca po rastućem indeksu):
+L7	    dodaj v na kraj rute
+L8	    ako v nije dijete prethodnog grada rute: preskoči već posjećene gradove na putu do v
+L9	preskoči već posjećene gradove na povratku u grad 0
+L10	vrati rutu
