@@ -7,6 +7,7 @@ from typing import Any
 from tsp.algorithms import (
     branch_and_bound,
     brute_force,
+    cheapest_insertion,
     held_karp,
     mst_approx,
     nearest_neighbor,
@@ -15,6 +16,7 @@ from tsp.algorithms import (
 from tsp.core import Tour
 from tsp.trace import branch_and_bound as branch_and_bound_trace
 from tsp.trace import brute_force as brute_force_trace
+from tsp.trace import cheapest_insertion as cheapest_insertion_trace
 from tsp.trace import held_karp as held_karp_trace
 from tsp.trace import mst_approx as mst_approx_trace
 from tsp.trace import nearest_neighbor as nearest_neighbor_trace
@@ -83,6 +85,16 @@ _ALL: list[AlgorithmInfo] = [
         group="constructive",
         solve=nearest_neighbor.solve,
         steps=nearest_neighbor_trace.steps,
+        exact=False,
+        randomized=False,
+        cli_max_n=None,
+    ),
+    AlgorithmInfo(
+        name="cheapest_insertion",
+        title="Najjeftinije umetanje",
+        group="constructive",
+        solve=cheapest_insertion.solve,
+        steps=cheapest_insertion_trace.steps,
         exact=False,
         randomized=False,
         cli_max_n=None,

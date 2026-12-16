@@ -1,0 +1,9 @@
+L1	ruta ← grad 0 i njemu najbliži grad
+L2	za svaki grad v van rute: mjesto(v) ← grana rute u koju se v najjeftinije umeće
+L3	dok ima gradova van rute:
+L4	    za svaki grad v van rute: povećanje(v) ← d(a, v) + d(v, b) − d(a, b), gdje je (a, b) = mjesto(v)
+L5	    v ← grad sa najmanjim povećanjem
+L6	    umetni v između a i b
+L7	    za svaki grad u van rute čije je mjesto bila grana (a, b): nađi mjesto(u) ponovo po cijeloj ruti
+L8	    za svaki drugi grad u van rute: uporedi mjesto(u) sa novim granama (a, v) i (v, b)
+L9	vrati rutu

@@ -6,9 +6,10 @@ import math
 import pytest
 
 from tests.helpers import close, drain, optimal_length, route_length
-from tsp.algorithms import branch_and_bound, held_karp, mst_approx
-from tsp.core import random_instance
+from tsp.algorithms import branch_and_bound, cheapest_insertion, held_karp, mst_approx
+from tsp.core import Instance, random_instance, tour_length
 from tsp.trace import branch_and_bound as branch_and_bound_trace
+from tsp.trace import cheapest_insertion as cheapest_insertion_trace
 from tsp.trace import mst_approx as mst_approx_trace
 
 
@@ -71,3 +72,37 @@ def test_bnb_n13() -> None:
     for seed in (1, 2):
         inst = random_instance(13, seed)
         assert close(branch_and_bound.solve(inst).length, held_karp.solve(inst).length)
+
+
+def test_ci_inserts_all() -> None:
+    for n in (4, 7, 12):
+        inst = random_instance(n, 2)
+        steps = drain(cheapest_insertion_trace.steps(inst))
+        assert steps[-1]["inserted"] == n - 2
+        inserts = [s for s in steps if s["type"] == "insert"]
+        assert len(inserts) == n - 2
+        for step in inserts:
+            assert close(step["length"], tour_length(inst, step["tour"]))
+
+
+def test_ci_square() -> None:
+    inst = Instance.from_points([(0, 0), (1, 1), (1, 0), (0, 1)])
+    assert close(cheapest_insertion.solve(inst).length, 4.0)
+
+
+def test_ci_picks_cheapest_insertion() -> None:
+    inst = random_instance(9, 5)
+    for step in cheapest_insertion_trace.steps(inst):
+        if step["type"] != "insert":
+            continue
+        after = step["tour"]
+        before = [c for c in after if c != step["city"]]
+        outside = [c for c in range(inst.n) if c not in before]
+        cheapest = min(
+            inst.dist[before[k - 1]][c]
+            + inst.dist[c][before[k]]
+            - inst.dist[before[k - 1]][before[k]]
+            for c in outside
+            for k in range(len(before))
+        )
+        assert close(tour_length(inst, after) - tour_length(inst, before), cheapest)
