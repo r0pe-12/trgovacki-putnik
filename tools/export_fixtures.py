@@ -6,6 +6,7 @@ python tools/export_fixtures.py --check   vraća 1 ako neki uzorak nije ažuran
 Slučajevi: `school` (školski primjer, svi koraci), `r12` (dvanaest nasumičnih gradova,
 uzorkovani koraci) i `n3` (tri grada, samo `done`). Gruba sila umjesto `r12` ima `r9`,
 jer bi dvanaest gradova u Pythonu trajalo oko minut pri svakom pokretanju testova.
+Uz to pravi web/tests/fixtures/haversine.json: udaljenosti parova gradova sa mape.
 """
 
 import argparse
@@ -23,6 +24,7 @@ from tsp.examples import SCHOOL, SCHOOL_NAMES
 from tsp.registry import ALGORITHMS
 
 OUT = Path("web") / "tests" / "fixtures" / "steps"
+HAVERSINE = Path("web") / "tests" / "fixtures" / "haversine.json"
 PARAMS: dict[str, dict[str, Any]] = {
     "simulated_annealing": {"moves_per_temp": 5, "cooling": 0.8},
     "ant_colony": {"iterations": 5},
@@ -61,7 +63,28 @@ def build() -> dict[Path, str]:
             data["steps"] = steps
             text = json.dumps(data, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
             out[OUT / f"{algo}.{case}.json"] = text + "\n"
+    out[HAVERSINE] = haversine_fixture()
     return out
+
+
+def haversine_fixture() -> str:
+    """Udaljenosti parova gradova sa mape, izračunate u tsp.core (za web/tests/geo.test.js)."""
+    data = json.loads((ROOT / "web" / "data" / "cities.json").read_text(encoding="utf-8"))
+    cities = data["cities"][:6]
+    points = [(c["lat"], c["lon"]) for c in cities]
+    dist = Instance.from_points(points, "haversine").dist
+    pairs = [
+        {"a": list(points[i]), "b": list(points[j]), "km": dist[i][j]}
+        for i in range(len(points))
+        for j in range(i + 1, len(points))
+    ]
+    order = [0, 2, 1]
+    out = {
+        "cities": [{"name": c["name"], "lat": c["lat"], "lon": c["lon"]} for c in cities],
+        "pairs": pairs,
+        "route": {"order": order, "length": dist[0][2] + dist[2][1] + dist[1][0]},
+    }
+    return json.dumps(out, separators=(",", ":"), ensure_ascii=False, allow_nan=False) + "\n"
 
 
 def main() -> int:
