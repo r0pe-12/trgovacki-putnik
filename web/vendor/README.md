@@ -20,3 +20,15 @@ Fajlovi u ovom folderu nisu mijenjani i stoje uz svoj fajl licence.
 | `pyodide/python_stdlib.zip` | 2 545 550 | `2bd3394a145bfbbe5bbc9d9d6ab9136abbb986c6fef6c142b3a2962227aa5c28` |
 | `pyodide/pyodide-lock.json` | 119 077 | `5dc2fc119108bc148c7457dc86e7675b5c87e1cafd420b9c34c1eaef7b36c010` |
 | `pyodide/LICENSE` | 16 725 | `1f256ecad192880510e84ad60474eab7589218784b9a50bc7ceee34c2b91f1d5` |
+
+## Lucide (ikone)
+
+| | |
+|---|---|
+| Ime | Lucide |
+| Verzija | 1.93.0 (komit `4efd784`) |
+| Licenca | ISC („Copyright (c) 2026 Lucide Icons and Contributors”); ikone naslijeđene iz projekta Feather (među našima `arrow-down`, `arrow-up-right`, `check`, `chevron-down`, `moon`, `trash-2`) su pod MIT. Cio tekst: `../assets/LICENSE-Lucide.txt` |
+| Izvor | <https://github.com/lucide-icons/lucide>, fascikla `icons/` |
+| Preuzeto | 16. 12. 2026. |
+
+Jedanaest ikona je prepisano bez izmjene putanja u `web/assets/icons.svg`, svaka kao `<symbol id="i-<ime>">`: `play`, `pause`, `step-forward`, `rotate-ccw`, `trash-2`, `chevron-down`, `moon`, `sun`, `arrow-down`, `arrow-up-right`, `check`. U izdanju 1.93.0 `trash-2` je zastarjelo drugo ime ikone `trash`, pa je `i-trash-2` crtež iz `icons/trash.svg`.

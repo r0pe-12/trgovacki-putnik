@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="sr-Latn-ME" data-theme="tamna">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sistem · Trgovački putnik</title>
+    <link rel="stylesheet" href="../css/tokens.css" />
+    <link rel="stylesheet" href="../css/base.css" />
+    <link rel="stylesheet" href="../css/components.css" />
+    <link rel="stylesheet" href="../css/sections.css" />
+    <style>
+      /* Samo raspored ove razvojne stranice; komponente su iz components.css. */
+      .sys { max-width: 1440px; margin: 0 auto; padding: 64px; display: flex; flex-direction: column; gap: 72px; }
+      .sys-top { display: flex; justify-content: space-between; align-items: center; }
+      .sys h1 { font-family: var(--font-display); font-size: 44px; font-weight: 500; letter-spacing: -0.8px; line-height: 1.05; margin: 12px 0 16px; }
+      .sys-block > .section-tag { margin-bottom: 20px; }
+      .two { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+      .theme-card { padding: 24px; background: var(--bg); color: var(--text); border: 1px solid var(--line); }
+      .theme-card h3 { font-size: 18px; font-weight: 600; margin-bottom: 16px; }
+      .swatches { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 20px; }
+      .swatch i { display: block; height: 48px; border: 1px solid var(--line); margin-bottom: 8px; }
+      .swatch b, .swatch span { display: block; font: 400 13px var(--font-mono); }
+      .swatch span { color: var(--text-3); font-size: 12px; text-transform: uppercase; }
+      .text-row, .group-row { display: flex; align-items: center; gap: 12px; padding: 6px 0; }
+      .group-row { padding: 10px 0; border-top: 1px solid var(--line-soft); font-size: 14px; }
+      .text-row > span:last-child, .group-row > span:last-child { margin-left: auto; font: 400 13px var(--font-mono); color: var(--text-2); text-transform: uppercase; }
+      .group-row .ln { width: 56px; height: 2px; background: var(--accent); margin-left: auto; }
+      .group-row .ln + span { margin-left: 0 !important; }
+      .type-list { display: flex; flex-direction: column; gap: 14px; }
+      .type-list small { display: block; font: 400 12px var(--font-mono); color: var(--text-3); }
+      .t-intro { font: 500 100px/1.05 var(--font-display); letter-spacing: -2.5px; }
+      .t-outro { font: 500 52px/1.05 var(--font-display); letter-spacing: -1.2px; }
+      .t-map { font: italic 400 18px var(--font-display); }
+      .t-lead18 { font-size: 18px; color: var(--text-2); }
+      .t-block { font-size: 18px; font-weight: 600; }
+      .t-step { font-size: 15px; }
+      .t-step2 { font-size: 13px; color: var(--text-2); }
+      .t-big { font: 500 112px/1 var(--font-mono); letter-spacing: -4px; }
+      .t-work { font: 500 68px/1 var(--font-mono); letter-spacing: -2.5px; }
+      .t-km { font: 500 64px/1 var(--font-mono); letter-spacing: -2px; }
+      .nums { font: 400 14px var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; width: 12ch; }
+      .spaces { display: flex; align-items: flex-end; gap: 24px; }
+      .spaces div { text-align: center; font: 400 12px var(--font-mono); color: var(--text-3); }
+      .spaces i { display: block; background: var(--surface-2); margin: 0 auto 8px; }
+      .comp-grid { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: 40px 64px; align-items: start; }
+      .comp > .eyebrow { margin-bottom: 12px; }
+      .row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+      .marks { display: flex; gap: 24px; align-items: center; }
+      .marks > span { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
+    </style>
+    <script type="module">
+      import { GROUPS, groupMark } from "../js/groups.js";
+      import { cssVar, initTheme } from "../js/theme.js";
+
+      initTheme();
+      const BASE = ["bg", "surface", "surface-2", "line", "line-soft"];
+      const TEXT = [["text", "Osnovni tekst"], ["text-2", "Sporedni tekst"], ["text-3", "Oznake i napomene"]];
+      const h = (tag, cls, text) => {
+        const el = document.createElement(tag);
+        if (cls) el.className = cls;
+        if (text != null) el.textContent = text;
+        return el;
+      };
+      for (const card of document.querySelectorAll(".theme-card")) {
+        const sw = h("div", "swatches");
+        for (const name of BASE) {
+          const s = h("div", "swatch");
+          const chip = h("i");
+          chip.style.background = `var(--${name})`;
+          s.append(chip, h("b", "", name), h("span", "", cssVar(`--${name}`, card)));
+          sw.append(s);
+        }
+        card.append(sw);
+        for (const [name, label] of TEXT) {
+          const row = h("div", "text-row");
+          const l = h("span", "", label);
+          l.style.color = `var(--${name})`;
+          row.append(l, h("span", "", `${name}  ${cssVar(`--${name}`, card)}`));
+          card.append(row);
+        }
+        for (const g of GROUPS) {
+          const row = h("div", "group-row");
+          row.dataset.group = g.key;
+          row.append(groupMark(g.key, 14), h("span", "", g.title), h("span", "ln"), h("span", "", cssVar(`--g-${g.key}`, card)));
+          card.append(row);
+        }
+      }
+      for (const el of document.querySelectorAll("[data-marks]")) {
+        const size = Number(el.dataset.marks);
+        for (const g of GROUPS) {
+          const item = h("span");
+          item.append(groupMark(g.key, size), g.short);
+          el.append(item);
+        }
+        el.append(h("small", "mono", `${size} px`));
+      }
+      for (const el of document.querySelectorAll("[data-mark]")) el.prepend(groupMark(el.dataset.mark, Number(el.dataset.size ?? 10)));
+      for (const input of document.querySelectorAll(".slider input")) {
+        const sync = () => input.style.setProperty("--fill", `${((input.value - input.min) / (input.max - input.min)) * 100}%`);
+        input.addEventListener("input", sync);
+        sync();
+      }
+    </script>
+  </head>
+  <body>
+    <div class="sys">
+      <header>
+        <div class="sys-top">
+          <p class="eyebrow">Sistem · Noćna karta</p>
+          <div class="segment theme-switch" role="group" aria-label="Tema">
+            <button type="button" data-theme-set="tamna"><svg class="icon" aria-hidden="true"><use href="../assets/icons.svg#i-moon"></use></svg>Tamna</button>
+            <button type="button" data-theme-set="svijetla"><svg class="icon" aria-hidden="true"><use href="../assets/icons.svg#i-sun"></use></svg>Svijetla</button>
+          </div>
+        </div>
+        <h1>Trgovački putnik: boje, tipografija, razmaci, komponente</h1>
+        <p class="section-lead">Tamna noćna karta je osnovna tema; svijetla služi projektoru. Svaka grupa algoritama ima boju i oblik, pa se razlikuje i bez boje. Tekst uvijek nosi boje teksta, a boja grupe stoji na oznaci pored njega.</p>
+      </header>
+
+      <section class="sys-block">
+        <p class="section-tag">Boje</p>
+        <div class="two">
+          <div class="theme-card" data-theme="tamna"><h3>Tamna tema</h3></div>
+          <div class="theme-card" data-theme="svijetla"><h3>Svijetla tema</h3></div>
+        </div>
+      </section>
+
+      <section class="sys-block">
+        <p class="section-tag">Tipografija</p>
+        <div class="two">
+          <div class="type-list">
+            <p class="eyebrow">Fraunces · Naslovi</p>
+            <div><p class="t-intro">Najkraća ruta</p><small>naslov uvoda · 100 / 500 / −2,5</small></div>
+            <div><p class="t-outro">Isti gradovi, pet puta kraća ruta</p><small>naslov kraja · 52 / 500 / −1,2</small></div>
+            <div><h2 class="section-title">Šta gledalac vidi, čita i mjeri</h2><small>naslov sekcije · 44 / 500 / −0,8</small></div>
+            <div><p class="t-map">Jadransko more · čćšđž ČĆŠĐŽ</p><small>natpis na karti · 18 / 400 kurziv</small></div>
+          </div>
+          <div class="type-list">
+            <p class="eyebrow">IBM Plex Sans · Tekst i interfejs</p>
+            <div><p class="t-lead18">Obilazak svih gradova tačno jednom, pa povratak na polazište.</p><small>uvodni tekst · 18 / 17 / 16</small></div>
+            <div><p class="t-block">Vrijeme rješavanja u zavisnosti od broja gradova</p><small>naslov bloka · 18 / 600</small></div>
+            <div><p class="t-step">Đurđevića Tara, Žabljak, Nikšić, Šavnik, Čanj, Ćipur</p><p class="t-step2">Drugi pasus opisa koraka je manji i sporedne boje.</p><small>opis koraka · 15 i 13</small></div>
+            <p class="eyebrow">IBM Plex Mono · Brojevi, pseudokod, oznake</p>
+            <div><p class="t-big">19 958 400</p><small>brojač ruta · 112 / 500 / −4</small></div>
+            <div><p class="t-work">31 623</p><small>rad u trci · 68 / 500 / −2,5</small></div>
+            <div><p class="t-km">412,6 km</p><small>kilometri · 64 / 500 / −2</small></div>
+            <div><p class="nums">31 623</p><p class="nums">319 527</p><p class="nums">19 958 400</p><small>cifre jednake širine, poravnate desno</small></div>
+            <p class="section-tag">03 / 07 · Laboratorija</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="sys-block">
+        <p class="section-tag">Razmaci i uglovi</p>
+        <div class="spaces">
+          <div><i style="width: 4px; height: 4px"></i>4</div>
+          <div><i style="width: 8px; height: 8px"></i>8</div>
+          <div><i style="width: 12px; height: 12px"></i>12</div>
+          <div><i style="width: 16px; height: 16px"></i>16</div>
+          <div><i style="width: 24px; height: 24px"></i>24</div>
+          <div><i style="width: 32px; height: 32px"></i>32</div>
+          <div><i style="width: 48px; height: 48px"></i>48</div>
+          <div><i style="width: 64px; height: 64px"></i>64</div>
+        </div>
+        <p class="section-lead" style="margin-top: 24px">Osnova je 4 px. Uglovi su 2 px na kontrolama i 4 px na panelima; linije su debljine 1 px. Bez sjenki: dubinu daju tri tona pozadine.</p>
+      </section>
+
+      <section class="sys-block">
+        <p class="section-tag">Oznake grupa</p>
+        <div class="type-list">
+          <div class="marks" data-marks="14"></div>
+          <div class="marks" data-marks="10"></div>
+          <div class="marks" data-marks="9"></div>
+        </div>
+      </section>
+
+      <section class="sys-block">
+        <p class="section-tag">Komponente</p>
+        <div class="comp-grid">
+          <div class="comp">
+            <p class="eyebrow">Dugme</p>
+            <div class="row">
+              <button class="btn-primary" type="button"><svg class="icon" aria-hidden="true"><use href="../assets/icons.svg#i-play"></use></svg>Pusti</button>
+              <button class="btn-primary" type="button"><svg class="icon" aria-hidden="true"><use href="../assets/icons.svg#i-pause"></use></svg>Pauza</button>
+              <button class="btn-secondary" type="button">Ponovo</button>
+              <button class="btn-secondary" type="button" disabled>Isključeno</button>
+              <button class="btn-icon" type="button" aria-label="Korak"><svg class="icon" aria-hidden="true"><use href="../assets/icons.svg#i-step-forward"></use></svg></button>
+              <button class="btn-icon" type="button" aria-label="Ponovo"><svg class="icon" aria-hidden="true"><use href="../assets/icons.svg#i-rotate-ccw"></use></svg></button>
+              <button class="btn-secondary" type="button"><svg class="icon" aria-hidden="true"><use href="../assets/icons.svg#i-trash-2"></use></svg>Obriši sve</button>
+            </div>
+          </div>
+          <div class="comp">
+            <p class="eyebrow">Čip algoritma: običan, izabran, isključen, označen</p>
+            <div class="row">
+              <button class="chip" type="button">Najbliži susjed</button>
+              <button class="chip is-selected" type="button">2-opt</button>
+              <button class="chip is-disabled" type="button" aria-disabled="true">Gruba sila <span class="chip-limit">≤ 10</span></button>
+              <button class="chip is-checked" type="button"><svg class="icon" aria-hidden="true"><use href="../assets/icons.svg#i-check"></use></svg>Žabljak</button>
+            </div>
+          </div>
+          <div class="comp">
+            <p class="eyebrow">Segment</p>
+            <div class="segment">
+              <button type="button">Školski primjer</button>
+              <button type="button" class="is-selected">Nasumično</button>
+              <button type="button">Krug</button>
+              <button type="button">Klasteri</button>
+            </div>
+          </div>
+          <div class="comp">
+            <p class="eyebrow">Izbornik</p>
+            <label class="select" style="width: 300px">
+              <select aria-label="Polazište"><option>Podgorica</option><option>Nikšić</option><option>Žabljak</option></select>
+              <svg class="icon" aria-hidden="true"><use href="../assets/icons.svg#i-chevron-down"></use></svg>
+            </label>
+          </div>
+          <div class="comp">
+            <p class="eyebrow">Klizač</p>
+            <label class="slider">Brzina <input type="range" min="0" max="9" value="4" /> <span class="slider-value">1×</span></label>
+          </div>
+          <div class="comp">
+            <p class="eyebrow">Panel</p>
+            <div class="panel" style="width: 340px">
+              <p class="eyebrow">Opis koraka</p>
+              <p style="font-size: 14px; color: var(--text-2)">Sadržaj panela stoji na tonu surface, bez okvira i sjenke.</p>
+            </div>
+          </div>
+          <div class="comp" data-group="local">
+            <p class="eyebrow">Značka</p>
+            <div class="row"><span class="badge">−0,412</span><span class="badge" data-group="exact">3,640</span></div>
+          </div>
+          <div class="comp" data-group="local" style="grid-column: span 2">
+            <p class="eyebrow">Pseudokod: obična i istaknuta linija</p>
+            <div class="panel code" style="padding: 12px 0; width: 520px">
+              <div class="code-line"><span class="code-no">1</span><span>ruta ← početna ruta</span></div>
+              <div class="code-line is-active"><span class="code-no">2</span><span>za svaki par grana (a, b) i (c, d):</span></div>
+              <div class="code-line"><span class="code-no">3</span><span>    ako je zamjena kraća: okreni dio rute</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="sys-block">
+        <p class="section-tag">Statistika</p>
+        <div class="stats" style="max-width: 848px">
+          <div class="stat"><p class="eyebrow">Dužina</p><p class="stat-value">3,832</p><p class="stat-note">najbolja do sada</p></div>
+          <div class="stat"><p class="eyebrow">Rad</p><p class="stat-value">1 041</p><p class="stat-note">osnovne operacije</p></div>
+          <div class="stat"><p class="eyebrow">Zamjene</p><p class="stat-value">12</p><p class="stat-note">od 276 parova</p></div>
+          <div class="stat"><p class="eyebrow">Prolazi</p><p class="stat-value">3</p><p class="stat-note">posljednji bez zamjene</p></div>
+        </div>
+      </section>
+
+      <section class="sys-block">
+        <p class="section-tag">Red tabele: zaglavlje, običan, istaknut</p>
+        <table class="table" style="max-width: 860px">
+          <thead><tr><th>Algoritam</th><th class="num">Dužina</th><th class="num">Odstupanje</th><th class="num">Rad</th><th class="num">solve()</th></tr></thead>
+          <tbody>
+            <tr><td><span class="name" data-mark="local">2-opt</span></td><td class="num">3,832</td><td class="num">5,3 %</td><td class="num">1 041</td><td class="num">0,018 ms</td></tr>
+            <tr class="is-highlighted"><td><span class="name" data-mark="exact">Held-Karp</span></td><td class="num">3,640</td><td class="num">0,0 %</td><td class="num">319 527</td><td class="num">16,5 ms</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="sys-block">
+        <p class="section-tag">Poruka o grešci</p>
+        <div class="notice" style="max-width: 640px">Python se nije učitao. <button class="btn-secondary" type="button">Pokušaj ponovo</button></div>
+      </section>
+    </div>
+  </body>
+</html>

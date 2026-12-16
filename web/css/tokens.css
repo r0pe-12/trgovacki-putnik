@@ -1,0 +1,124 @@
+/* Dizajn sistem: boje (dvije teme), razmaci, uglovi, fontovi. */
+
+@font-face {
+  font-family: "Fraunces";
+  src: url("../fonts/Fraunces-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Fraunces";
+  src: url("../fonts/Fraunces-Italic-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("../fonts/IBMPlexSans-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("../fonts/IBMPlexSans-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("../fonts/IBMPlexSans-SemiBold.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("../fonts/IBMPlexMono-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("../fonts/IBMPlexMono-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("../fonts/IBMPlexMono-SemiBold.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-6: 24px;
+  --s-8: 32px;
+  --s-12: 48px;
+  --s-16: 64px;
+  --r-sm: 2px;
+  --r-md: 4px;
+
+  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
+  --font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+
+  --t-theme: 200ms;
+  --page-max: 1440px;
+  --page-pad: 64px;
+}
+
+/* Tamna tema je podrazumijevana (i kad atribut još nije postavljen). */
+:root,
+[data-theme="tamna"] {
+  color-scheme: dark;
+  --bg: #0b1118;
+  --surface: #131c26;
+  --surface-2: #1b2733;
+  --line: #263442;
+  --line-soft: #18222d;
+  --text: #e9eef2;
+  --text-2: #a3b1bf;
+  --text-3: #7c8b99;
+  --on-accent: #0b1118;
+  --g-exact: #3d8bff;
+  --g-approx: #f7d348;
+  --g-constructive: #7be3cf;
+  --g-local: #e8502f;
+  --g-meta: #c99be0;
+}
+
+[data-theme="svijetla"] {
+  color-scheme: light;
+  --bg: #ffffff;
+  --surface: #f1f4f7;
+  --surface-2: #e4e9ee;
+  --line: #cfd7df;
+  --line-soft: #e6ebf0;
+  --text: #0d1620;
+  --text-2: #44515e;
+  --text-3: #5e6a76;
+  --on-accent: #ffffff;
+  --g-exact: #096ada;
+  --g-approx: #a16c00;
+  --g-constructive: #005e42;
+  --g-local: #ab0302;
+  --g-meta: #8d2895;
+}
+
+/* Boja akcenta po grupi: element sa data-group dobija --accent. */
+[data-group="exact"] { --accent: var(--g-exact); }
+[data-group="approx"] { --accent: var(--g-approx); }
+[data-group="constructive"] { --accent: var(--g-constructive); }
+[data-group="local"] { --accent: var(--g-local); }
+[data-group="meta"] { --accent: var(--g-meta); }

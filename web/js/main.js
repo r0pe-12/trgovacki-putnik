@@ -1,0 +1,93 @@
+// Ulaz stranice: tema, podaci, motor (poslije događaja load) i montiranje sekcija.
+
+import { createEngine } from "./engine/bridge.js";
+import { motion } from "./motion.js";
+import { initTheme } from "./theme.js";
+
+// [id sekcije, modul sa mount(el, app)]. Kasniji zadaci dopunjuju po jedan red;
+// sekcija bez modula ostaje prazna.
+const SECTIONS = [
+  ["uvod", null],
+  ["problem", null],
+  ["laboratorija", null],
+  ["trka", null],
+  ["mjerenja", null],
+  ["mapa", null],
+  ["kraj", null],
+];
+
+async function loadJson(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`${url}: ${response.status}`);
+  return response.json();
+}
+
+function pageLoaded() {
+  if (document.readyState === "complete") return Promise.resolve();
+  return new Promise((resolve) => window.addEventListener("load", resolve, { once: true }));
+}
+
+// Veza u zaglavlju za sekciju koja je trenutno u prikazu dobija boju teksta.
+function trackActiveSection() {
+  const links = new Map(
+    [...document.querySelectorAll(".site-nav a[href^='#']")].map((a) => [a.hash.slice(1), a]),
+  );
+  const sections = [...document.querySelectorAll("main > section[id]")];
+  let scheduled = false;
+  const update = () => {
+    scheduled = false;
+    const line = 56 + window.innerHeight * 0.35;
+    let active = null;
+    for (const section of sections) {
+      if (section.getBoundingClientRect().top <= line) active = section.id;
+    }
+    for (const [id, link] of links) {
+      const on = id === active;
+      link.classList.toggle("is-active", on);
+      if (on) link.setAttribute("aria-current", "true");
+      else link.removeAttribute("aria-current");
+    }
+  };
+  const schedule = () => {
+    if (scheduled) return;
+    scheduled = true;
+    requestAnimationFrame(update);
+  };
+  window.addEventListener("scroll", schedule, { passive: true });
+  window.addEventListener("resize", schedule);
+  update();
+}
+
+async function boot() {
+  initTheme();
+  trackActiveSection();
+
+  const app = { engine: null, store: null, registry: null, content: null, motion };
+
+  try {
+    app.registry = await loadJson(new URL("../data/registry.json", import.meta.url));
+  } catch (error) {
+    console.error("registry.json se nije učitao", error);
+  }
+
+  // Motor se pravi tek poslije load, da uvod i fontovi krenu prije Pythona.
+  await pageLoaded();
+  try {
+    app.engine = createEngine({ workerUrl: new URL("./engine/worker.js", import.meta.url) });
+  } catch (error) {
+    console.error("motor se nije pokrenuo", error);
+  }
+
+  for (const [id, module] of SECTIONS) {
+    const el = document.getElementById(id);
+    if (!el || !module) continue;
+    try {
+      await module.mount(el, app);
+    } catch (error) {
+      // Greška jedne sekcije ne smije oboriti ostale.
+      console.error(`sekcija ${id} se nije montirala`, error);
+    }
+  }
+}
+
+boot();

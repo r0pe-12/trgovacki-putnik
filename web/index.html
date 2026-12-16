@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="sr-Latn-ME" data-theme="tamna">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Trgovački putnik</title>
+    <meta name="description" content="Devet algoritama za problem trgovačkog putnika, izvršenih u browseru: laboratorija, trka, mjerenja i mapa." />
+    <script>
+      // Tema prije prvog crtanja, da stranica ne bljesne pogrešnim bojama.
+      try {
+        var t = localStorage.getItem("tsp-tema");
+        if (t === "tamna" || t === "svijetla") document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+    <link rel="stylesheet" href="css/tokens.css" />
+    <link rel="stylesheet" href="css/base.css" />
+    <link rel="stylesheet" href="css/components.css" />
+    <link rel="stylesheet" href="css/sections.css" />
+    <script type="module" src="js/main.js"></script>
+  </head>
+  <body>
+    <p class="narrow-note" role="note">Stranica je pravljena za ekran širine 1280 px i više.</p>
+    <header class="site-header">
+      <a class="brand" href="#uvod">trgovački putnik</a>
+      <nav class="site-nav" aria-label="Sekcije">
+        <a href="#problem"><span class="nav-no">02</span>Problem</a>
+        <a href="#laboratorija"><span class="nav-no">03</span>Laboratorija</a>
+        <a href="#trka"><span class="nav-no">04</span>Trka</a>
+        <a href="#mjerenja"><span class="nav-no">05</span>Mjerenja</a>
+        <a href="#mapa"><span class="nav-no">06</span>Mapa</a>
+      </nav>
+      <div class="segment theme-switch" role="group" aria-label="Tema">
+        <button type="button" data-theme-set="tamna" aria-pressed="true">
+          <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-moon"></use></svg>Tamna
+        </button>
+        <button type="button" data-theme-set="svijetla" aria-pressed="false">
+          <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-sun"></use></svg>Svijetla
+        </button>
+      </div>
+    </header>
+    <main>
+      <section id="uvod" class="section section--full" aria-label="Uvod">
+        <header class="section-head">
+          <p class="section-tag">01 / 07 · Uvod</p>
+        </header>
+        <div class="section-body"></div>
+      </section>
+      <section id="problem" class="section" aria-label="Problem">
+        <header class="section-head">
+          <p class="section-tag">02 / 07 · Problem</p>
+          <h2 class="section-title">Obići sve gradove tačno jednom i vratiti se kući najkraćim putem</h2>
+        </header>
+        <div class="section-body"></div>
+      </section>
+      <section id="laboratorija" class="section" aria-label="Laboratorija">
+        <header class="section-head">
+          <p class="section-tag">03 / 07 · Laboratorija</p>
+          <h2 class="section-title">Laboratorija</h2>
+        </header>
+        <div class="section-body"></div>
+      </section>
+      <section id="trka" class="section" aria-label="Trka">
+        <header class="section-head">
+          <p class="section-tag">04 / 07 · Trka</p>
+          <h2 class="section-title">Trka</h2>
+        </header>
+        <div class="section-body"></div>
+      </section>
+      <section id="mjerenja" class="section" aria-label="Mjerenja">
+        <header class="section-head">
+          <p class="section-tag">05 / 07 · Mjerenja</p>
+          <h2 class="section-title">Mjerenja</h2>
+        </header>
+        <div class="section-body"></div>
+      </section>
+      <section id="mapa" class="section" aria-label="Mapa">
+        <header class="section-head">
+          <p class="section-tag">06 / 07 · Mapa</p>
+          <h2 class="section-title">Dostava po Crnoj Gori</h2>
+          <p class="section-lead">Izaberi polazište i mjesta dostave, pa algoritam. Polazište postaje grad 0, a ruta se računa nad vazdušnim udaljenostima.</p>
+        </header>
+        <div class="section-body"></div>
+      </section>
+      <section id="kraj" class="section section--full" aria-label="Kraj">
+        <header class="section-head">
+          <p class="section-tag">07 / 07 · Kraj</p>
+        </header>
+        <div class="section-body"></div>
+      </section>
+    </main>
+    <footer class="site-footer">
+      <span class="brand">trgovački putnik</span>
+      <span>Studentski projekat · Strukture podataka · 2026</span>
+    </footer>
+  </body>
+</html>
