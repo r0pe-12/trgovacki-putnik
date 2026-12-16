@@ -229,3 +229,33 @@ def test_sources_documented():
     for word in ("Natural Earth", "OpenStreetMap", "ODbL"):
         assert word in text
     assert re.search(r"\b20\d\d-\d\d-\d\d\b", text)
+
+
+def test_intro_steps():
+    """Snimak uvoda je aktuelan, a njegovi brojevi se slažu sa paketom."""
+    from tsp.algorithms import two_opt
+    from tsp.core import tour_length
+
+    result = subprocess.run(
+        [sys.executable, str(ROOT / "tools" / "record_intro.py"), "--check"],
+        capture_output=True,
+        text=True,
+        cwd=ROOT,
+        check=False,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+
+    data = json.loads((ROOT / "web" / "data" / "intro-steps.json").read_text(encoding="utf-8"))
+    assert len(data["points"]) == 64
+    assert all(0 <= x <= 1.6 and 0 <= y <= 1 for x, y in data["points"])
+    assert sorted(data["initial"]) == list(range(64))
+
+    instance = Instance.from_points([(x, y) for x, y in data["points"]])
+    last = data["swaps"][-1]
+    assert sorted(last["order"]) == list(range(64))
+    assert tour_length(instance, data["initial"]) == pytest.approx(data["initial_length"])
+    assert tour_length(instance, last["order"]) == pytest.approx(data["final_length"])
+    assert last["length"] == pytest.approx(data["final_length"])
+    solved = two_opt.solve(instance, initial=data["initial"])
+    assert solved.length == pytest.approx(data["final_length"])
+    assert 4.5 <= data["initial_length"] / data["final_length"] < 5.5
