@@ -246,3 +246,17 @@ def test_aco_invalid_params(params: dict[str, float]) -> None:
         ant_colony.solve(inst, **params)
     with pytest.raises(ValueError):
         ant_colony_trace.steps(inst, **params)
+
+
+@pytest.mark.parametrize("distance_weight", [26.0, 60.0, 400.0])
+def test_aco_large_distance_weight_with_zero_distance(distance_weight: float) -> None:
+    # Dva grada na istom mjestu: (1 / 1e-12)^težina prelazi opseg float-a.
+    inst = Instance.from_points([(0, 0), (0, 0), (1, 0), (1, 1), (0, 1), (2, 3)])
+    tour = ant_colony.solve(inst, distance_weight=distance_weight, iterations=5)
+    assert sorted(tour.order) == list(range(inst.n))
+    assert close(tour.length, tour_length(inst, tour.order))
+    steps = drain(ant_colony_trace.steps(inst, distance_weight=distance_weight, iterations=5))
+    assert steps[-1]["order"] == list(tour.order)
+    for step in steps:
+        if step["type"] == "iteration":
+            assert all(math.isfinite(v) for row in step["pheromone"] for v in row)

@@ -34,6 +34,19 @@ def check_params(
             raise ValueError(f"{name} mora biti konačan i nenegativan, a zadato je {value}")
 
 
+# Gornja granica činioca težine grane: proizvod dva takva činioca i njihov zbir
+# po svim gradovima ostaju konačni.
+FACTOR_MAX = 1e100
+
+
+def bounded_power(base: float, exponent: float) -> float:
+    """base^exponent za nenegativnu osnovu, ograničeno odozgo sa FACTOR_MAX."""
+    try:
+        return min(base**exponent, FACTOR_MAX)
+    except OverflowError:
+        return FACTOR_MAX
+
+
 def closeness(instance: Instance, distance_weight: float) -> list[list[float]]:
     """Matrica (1 / udaljenost)^distance_weight; udaljenost je ograničena odozdo."""
     n = instance.n
@@ -41,7 +54,7 @@ def closeness(instance: Instance, distance_weight: float) -> list[list[float]]:
     result = [[0.0] * n for _ in range(n)]
     for i in range(n):
         for j in range(i + 1, n):
-            value = (1.0 / max(dist[i][j], EPS_DIST)) ** distance_weight
+            value = bounded_power(1.0 / max(dist[i][j], EPS_DIST), distance_weight)
             result[i][j] = value
             result[j][i] = value
     return result
@@ -55,7 +68,7 @@ def edge_weights(
     result = [[0.0] * n for _ in range(n)]
     for i in range(n):
         for j in range(i + 1, n):
-            value = pheromone[i][j] ** pheromone_weight * near[i][j]
+            value = bounded_power(pheromone[i][j], pheromone_weight) * near[i][j]
             result[i][j] = value
             result[j][i] = value
     return result
