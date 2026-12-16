@@ -22,6 +22,14 @@ Preuzeti fajl (oko 13 MB) ne ulazi u repozitorij. Skripta uzima jedini objekat s
 
 Koordinate su zaokružene na 4 decimale. Imena su pisana našim pravopisom; uz svaki grad stoje `osm_type` i `osm_id` objekta iz kojeg je koordinata uzeta.
 
+## TSPLIB instance u `benchmarks.json`
+
+- Izvor: TSPLIB 95 (G. Reinelt), instance `eil51`, `berlin52`, `kroA100`, `ch150` i `kroA200`, sa objavljenim optimumima
+- Adresa: <https://comopt.ifi.uni-heidelberg.de/software/TSPLIB95/tsp/>
+- Komanda: `uv run python -m benchmarks.fetch_tsplib`
+
+Sajt ne navodi uslove dijeljenja, pa se fajlovi instanci ne čuvaju u repozitoriju (`benchmarks/tsplib/*.tsp` i `*.tour` su u `.gitignore`). U `benchmarks.json` su samo naši rezultati na tim instancama: odstupanje od objavljenog optimuma i vrijeme.
+
 ## Fajlovi koje pravi ovaj repozitorij
 
 | Fajl | Šta sadrži | Komanda |

@@ -1,6 +1,6 @@
 # Trgovački putnik
 
-Devet algoritama za problem trgovačkog putnika, napisanih u čistom Pythonu, sa testovima i mjerenjima. Isti kod kasnije pokreće i interaktivnu stranicu koja prikazuje rad algoritama korak po korak.
+Devet algoritama za problem trgovačkog putnika, napisanih u čistom Pythonu, sa testovima i mjerenjima. Isti kod pokreće i interaktivnu stranicu (`web/`) koja prikazuje rad algoritama korak po korak; opisana je u odjeljku „Stranica” na kraju.
 
 ## Python paket
 
@@ -18,7 +18,8 @@ tsp/
 pseudocode/         pseudokod svakog algoritma, sa oznakama linija
 tests/              pytest testovi
 benchmarks/         mjerenja, podešavanje parametara, slike
-tools/              skripta koja pravi spisak Python fajlova za stranicu
+tools/              skripte koje prave podatke za stranicu i lokalni server za mjerenja
+web/                interaktivna stranica (odjeljak „Stranica”)
 ```
 
 Paket `tsp/` koristi samo standardnu biblioteku i radi na Pythonu 3.12 ili novijem. Razvojne zavisnosti (`pytest`, `ruff`, `matplotlib`) postavlja `uv sync`.
@@ -229,8 +230,64 @@ Kolonija mrava zaostaje na većim instancama jer osnovni Ant System sa 20 mrava 
 
 ## Stranica
 
-Interaktivna stranica (`web/`) dolazi kasnije.
+Statična stranica u `web/` izvršava isti paket `tsp` u browseru i prikazuje rad algoritama korak po korak. Ima sedam sekcija: uvod, problem, laboratoriju (gradovi se postavljaju klikom; pusti, pauza, korak, brzina; opis koraka, pseudokod i statistika), trku svih algoritama po zajedničkoj mjeri rada, mjerenja (grafikoni iz `web/data/benchmarks.json`), mapu (dostava po Crnoj Gori nad vazdušnim udaljenostima) i kraj sa literaturom. Radi bez interneta: ništa se ne učitava sa druge adrese. Pravljena je za prozor širine 1280 px ili više, u tamnoj i svijetloj temi.
 
-### Tuđi kod na stranici
+### Pokretanje
 
-Spisak sa verzijama, izvorima i licencama je u `web/vendor/README.md`. Prelazi na stranici idu kroz biblioteku GSAP (`web/vendor/gsap/gsap.min.js`, neizmijenjen fajl). GSAP je vlasništvo Webflow-a i koristi se pod „Standard ‘No Charge’ GSAP License” (<https://gsap.com/community/standard-license/>); ne potpada pod licencu ovog repozitorija.
+```
+python3 -m http.server 8000      # u korijenu repozitorija
+```
+
+Stranica je na `http://localhost:8000/web/`; korijenska adresa `http://localhost:8000/` preusmjerava na nju (`index.html`). Otvaranje fajla direktno sa diska ne radi, jer browser tada ne dozvoljava module ni pozadinsku nit. Potreban je aktuelan Chrome ili Firefox (browser sa modulskom pozadinskom niti); provjereno u Chrome-u 159.
+
+### Kako radi
+
+- Python se izvršava kroz Pyodide (CPython preveden u WebAssembly) u pozadinskoj niti (`web/js/engine/worker.js`), pa stranica ne staje dok algoritam računa. Nit učita Pyodide iz `web/vendor/pyodide/`, zatim fajlove paketa `tsp/` sa spiska `web/js/engine/py-files.json` i tanak sloj `web/py/tsp_web.py`.
+- Koraci stižu na zahtjev: `tsp_web.py` drži generator `steps()` i vraća pakete koraka kao JSON tekst; `web/js/engine/bridge.js` ih traži, a `web/js/player.js` ih isporučuje u ritmu izabrane brzine. Odgovor pokretanja koje je u međuvremenu otkazano se odbacuje.
+- Svaki algoritam ima modul u `web/js/render/algos/` koji korake svodi na stanje i crta ga na platnu (`web/js/render/stage.js`). Brojači i statistika čitaju se iz polja koraka (`work`, `routes`, `states`, …), ne brojanjem koraka.
+- Nema koraka izgradnje, okvira ni CDN-a: fajlovi u repozitoriju su oni koje browser učitava. Fajl `.nojekyll` je tu da GitHub Pages servira i `tsp/__init__.py`.
+- Adresa repozitorija za dugme u sekciji „Kraj” stoji na jednom mjestu, u `web/js/config.js` (`REPO_URL`); uz prazan tekst dugme se ne prikazuje.
+
+### Granice broja gradova
+
+Granice su zaključane mjerenjem u browseru (`benchmarks/browser/README.md`) i stoje samo u `web/js/limits.js`. Iznad kolone „svaki korak” prikazuje se uzorak koraka, a brojači i dalje broje sve.
+
+| Algoritam | Najviše gradova | Svaki korak do |
+|---|---:|---:|
+| Gruba sila | 11 | 7 |
+| Held-Karp | 19 | 7 |
+| Grananje i ograničavanje | 14 | 9 |
+| MST 2-aproksimacija | 200 | 200 |
+| Najbliži susjed | 200 | 200 |
+| Najjeftinije umetanje | 200 | 30 |
+| 2-opt | 200 | 30 |
+| Simulirano kaljenje | 200 | 7 |
+| Kolonija mrava | 60 | 60 |
+
+Granice su niže nego u komandnoj liniji jer je Python u browseru sporiji, a posjetilac ne treba da čeka duže od oko 10 sekundi.
+
+### Testovi stranice
+
+```
+node --test 'web/tests/*.test.js'   # čisti JavaScript moduli (Node 22 ili noviji)
+uv run pytest                        # uključuje Python sloj, podatke i statične provjere stranice
+```
+
+`tests/test_web_static.py` provjerava da stranica ne traži ništa sa druge adrese, da fontovi imaju naša slova, da svaki algoritam ima modul i pseudokod i da korijensko preusmjerenje postoji. Mjerenja u browseru se ponavljaju uz `tools/bench_server.py`; postupak je u `benchmarks/browser/README.md`.
+
+### Razvojne stranice
+
+U `web/dev/`: `motor.html` (učitavanje Pythona i vremena učitavanja), `bench.html` (mjerenja u browseru), `sistem.html` (boje, tipografija i komponente), `algoritam.html` (jedan algoritam nad zadatim primjerom).
+
+### Tuđi kod i podaci
+
+| Šta | Licenca | Gdje piše |
+|---|---|---|
+| Pyodide 314.0.8 | MPL-2.0 | `web/vendor/README.md`, `web/vendor/pyodide/LICENSE` |
+| GSAP 3.15.1 (prelazi) | Standard ‘No Charge’ GSAP License; vlasništvo Webflow-a, ne potpada pod licencu ovog repozitorija | `web/vendor/gsap/README.md`, <https://gsap.com/community/standard-license/> |
+| Fontovi Fraunces, IBM Plex Sans i IBM Plex Mono | SIL OFL 1.1 | `web/fonts/README.md` i fajlovi `LICENSE-*.txt` |
+| Ikone Lucide | ISC (dio naslijeđen iz projekta Feather: MIT) | `web/assets/LICENSE-Lucide.txt` |
+| Obris Crne Gore: Natural Earth | javno vlasništvo | `web/data/SOURCES.md` |
+| Koordinate gradova: © OpenStreetMap contributors | ODbL 1.0 | `web/data/SOURCES.md` |
+
+Verzije, izvori i kontrolni zbirovi tuđih fajlova su u `web/vendor/README.md`. Tuđi fajlovi nisu mijenjani. TSPLIB instance za mjerenja se ne čuvaju u repozitoriju; preuzima ih `benchmarks/fetch_tsplib.py`.

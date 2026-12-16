@@ -46,3 +46,15 @@ Fajlovi u ovom folderu nisu mijenjani i stoje uz svoj fajl licence.
 | Preuzeto | 16. 12. 2026. |
 
 Jedanaest ikona je prepisano bez izmjene putanja u `web/assets/icons.svg`, svaka kao `<symbol id="i-<ime>">`: `play`, `pause`, `step-forward`, `rotate-ccw`, `trash-2`, `chevron-down`, `moon`, `sun`, `arrow-down`, `arrow-up-right`, `check`. U izdanju 1.93.0 `trash-2` je zastarjelo drugo ime ikone `trash`, pa je `i-trash-2` crtež iz `icons/trash.svg`.
+
+## Tuđe van ovog foldera
+
+| Šta | Gdje je opisano |
+|---|---|
+| Fontovi Fraunces, IBM Plex Sans, IBM Plex Mono (SIL OFL 1.1) | `../fonts/README.md`, uz fajlove `LICENSE-*.txt` |
+| Obris Crne Gore (Natural Earth, javno vlasništvo) i koordinate gradova (© OpenStreetMap contributors, ODbL 1.0) | `../data/SOURCES.md` |
+| TSPLIB instance za mjerenja (ne čuvaju se u repozitoriju) | `../data/SOURCES.md` |
+
+## Provjera
+
+Kontrolni zbirovi iz tabela su ponovo provjereni 16. 12. 2026. (`shasum -a 256`), u završnoj provjeri stranice: svi fajlovi se poklapaju.
