@@ -92,9 +92,17 @@ def save(figure: Figure, out_dir: Path, name: str) -> list[Path]:
     paths = [out_dir / f"{name}.pdf", out_dir / f"{name}.png"]
     figure.tight_layout()
     for path in paths:
-        figure.savefig(path, dpi=200)
+        # Odsijeca prazan prostor oko crteža (rute imaju zadat odnos stranica).
+        figure.savefig(path, dpi=200, bbox_inches="tight", pad_inches=0.05)
     plt.close(figure)
     return paths
+
+
+def legend_above(axes: Axes, columns: int = 3) -> None:
+    """Legenda iznad crteža, da ne prekriva podatke."""
+    axes.legend(
+        fontsize=8, ncol=columns, loc="lower center", bbox_to_anchor=(0.5, 1.01), frameon=False
+    )
 
 
 def exact_times(data: dict[str, Any], out_dir: Path) -> list[Path]:
@@ -185,31 +193,43 @@ def held_karp_memory(data: dict[str, Any], out_dir: Path) -> list[Path]:
 
 
 def quality_small(data: dict[str, Any], out_dir: Path) -> list[Path]:
-    """Odstupanje od optimuma na malim nasumičnim instancama."""
-    figure, axes = plt.subplots(figsize=(6.4, 4.2))
-    for name, info in ALGORITHMS.items():
+    """Odstupanje od optimuma na malim nasumičnim instancama.
+
+    Stubići su ± standardno odstupanje; donji kraj je odsječen na 0, jer odstupanje
+    od optimuma ne može biti negativno. Algoritmi su malo razmaknuti po x osi da
+    se stubići ne prekrivaju.
+    """
+    figure, axes = plt.subplots(figsize=(6.4, 4.4))
+    names = [name for name in ALGORITHMS if rows_of(data["quality_small"], name)]
+    for position, name in enumerate(names):
         rows = rows_of(data["quality_small"], name)
-        if not rows:
-            continue
+        shift = (position - (len(names) - 1) / 2) * 0.12
+        means = [row["gap_mean"] for row in rows]
+        spreads = [row["gap_std"] for row in rows]
         axes.errorbar(
-            [row["n"] for row in rows],
-            [row["gap_mean"] for row in rows],
-            yerr=[row["gap_std"] for row in rows],
-            label=info.title,
+            [row["n"] + shift for row in rows],
+            means,
+            yerr=[[min(spread, mean) for spread, mean in zip(spreads, means)], spreads],
+            label=ALGORITHMS[name].title,
             capsize=2,
             elinewidth=0.8,
+            markersize=5,
             **style_of(name),
         )
     axes.set_xlabel("Broj gradova n")
     axes.xaxis.set_major_locator(MaxNLocator(integer=True))
     axes.set_ylabel("Odstupanje od optimuma (%)")
+    axes.set_ylim(bottom=-1)
     axes.grid(True, alpha=0.3)
-    axes.legend(fontsize=8)
+    legend_above(axes)
     return save(figure, out_dir, "kvalitet_mali")
 
 
 def quality_tsplib(data: dict[str, Any], out_dir: Path) -> list[Path]:
-    """Odstupanje od objavljenog optimuma na TSPLIB instancama, stubići po algoritmu."""
+    """Odstupanje od objavljenog optimuma na TSPLIB instancama, stubići po algoritmu.
+
+    Rasipanje (± standardno odstupanje preko sjemena) se crta samo algoritmima sa slučajnošću.
+    """
     rows = data["quality_tsplib"]
     instances = list(dict.fromkeys(row["instance"] for row in rows))
     names = [name for name in ALGORITHMS if any(row["algo"] == name for row in rows)]
@@ -223,7 +243,7 @@ def quality_tsplib(data: dict[str, Any], out_dir: Path) -> list[Path]:
             xs,
             [row["gap_mean"] for row in found],
             width=width,
-            yerr=[row["gap_std"] for row in found],
+            yerr=[row["gap_std"] for row in found] if ALGORITHMS[name].randomized else None,
             color=color_of(name),
             edgecolor="white",
             hatch=HATCHES.get(name),
@@ -235,7 +255,7 @@ def quality_tsplib(data: dict[str, Any], out_dir: Path) -> list[Path]:
     axes.set_xlabel("TSPLIB instanca")
     axes.set_ylabel("Odstupanje od optimuma (%)")
     axes.grid(True, axis="y", alpha=0.3)
-    axes.legend(fontsize=8)
+    legend_above(axes)
     return save(figure, out_dir, "kvalitet_tsplib")
 
 
@@ -288,7 +308,8 @@ def draw_tour(
     axes.set_aspect("equal")
     axes.set_xticks([])
     axes.set_yticks([])
-    axes.margins(0.12)
+    # Imena gradova stoje desno iznad tačke, pa im treba više mjesta do okvira.
+    axes.margins(0.12 if names is None else 0.22)
     digits = 2 if instance.metric == "euclid" else 0
     axes.set_xlabel(f"{caption}\ndužina {number(tour_length(instance, order), digits)}")
 
