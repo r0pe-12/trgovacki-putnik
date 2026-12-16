@@ -776,3 +776,195 @@
   width: 30px;
   height: 10px;
 }
+
+/* ── Mapa ─────────────────────────────────────────────────────────────────── */
+.map-canvas {
+  position: relative;
+  align-self: start;
+  padding: 0;
+  overflow: hidden;
+}
+.map-canvas canvas {
+  display: block;
+  width: 100%;
+  height: 730px;
+}
+/* Nazivi gradova stoje iznad platna; tačku crta canvas. */
+.map-label {
+  position: absolute;
+  transform: translate(10px, -50%);
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--text-3);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.map-label[data-side="left"] {
+  transform: translate(calc(-100% - 10px), -50%);
+}
+.map-label[data-side="top"] {
+  transform: translate(-50%, calc(-100% - 8px));
+}
+.map-label.is-selected,
+.map-label.is-origin {
+  font-size: 13px;
+  color: var(--text);
+}
+.map-label.is-origin {
+  font-weight: 600;
+  transform: translate(13px, -50%);
+}
+.map-label.is-origin[data-side="left"] {
+  transform: translate(calc(-100% - 13px), -50%);
+}
+.map-label.is-origin[data-side="top"] {
+  transform: translate(-50%, calc(-100% - 11px));
+}
+.map-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-6);
+  min-width: 0;
+}
+.map-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+.map-block-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.map-select {
+  display: flex;
+}
+.map-algo .map-algo-mark {
+  position: absolute;
+  left: 12px;
+  display: inline-flex;
+  pointer-events: none;
+}
+.map-algo > select {
+  padding-left: 32px;
+  font-weight: 600;
+}
+.map-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.map-chips .chip:not(.is-checked) {
+  color: var(--text-2);
+}
+.map-chip-check {
+  display: none;
+}
+.chip.is-checked .map-chip-check {
+  display: inline-flex;
+}
+.map-result {
+  padding: 20px;
+}
+.map-km {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-3);
+}
+.map-km-value {
+  font-size: 64px;
+  font-weight: 500;
+  letter-spacing: -2px;
+  line-height: 1.05;
+  color: var(--text);
+}
+.map-km-unit {
+  font-size: 22px;
+  color: var(--text-2);
+}
+.map-note {
+  margin-top: var(--s-1);
+  font-size: 13px;
+  color: var(--text-2);
+}
+.map-message {
+  margin-top: var(--s-3);
+  padding-top: var(--s-3);
+  border-top: 2px solid var(--bg);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.map-message-title {
+  color: var(--text);
+}
+.map-message-detail {
+  color: var(--text-2);
+}
+.map-message-action {
+  margin-top: var(--s-3);
+}
+.map-compare {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-6);
+  font-size: 13px;
+}
+.map-compare:not(:empty) {
+  margin-top: var(--s-3);
+  padding-top: var(--s-3);
+  border-top: 2px solid var(--bg);
+}
+.map-compare-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+.map-compare-diff {
+  color: var(--text-3);
+}
+.map-result.is-stale .map-km,
+.map-result.is-stale .map-compare,
+.map-block.is-stale .map-legs {
+  opacity: 0.35;
+}
+/* Dionice u dvije kolone, redom odozgo nadolje. */
+.map-legs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(var(--rows, 1), auto);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--s-6);
+  list-style: none;
+  padding: 0;
+  font-size: 13px;
+}
+.map-legs li {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--s-2);
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.map-leg-no {
+  font-size: 11px;
+  text-align: right;
+  color: var(--text-3);
+}
+.map-leg-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.map-about {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+.map-attribution {
+  font-size: 12px;
+  color: var(--text-3);
+}
