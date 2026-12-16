@@ -119,15 +119,20 @@ Vrijednosti su zadate u odnosu na instancu, pa znače isto na platnu i na mapi. 
 | | `moves_per_temp` | 20·n | broj poteza po nivou temperature | podešavanje (`benchmarks/tune.py`) |
 | | `t_end_factor` | 0.001 | kraj kad temperatura padne ispod faktor × prosječna dužina grane | izabrano |
 | `ant_colony` | `seed` | 0 | sjeme generatora slučajnih brojeva | |
-| | `ants` | min(n, 20) | broj mrava po iteraciji | Dorigo i Stützle preporučuju n; ograničeno na 20 zbog brzine u browseru |
+| | `ants` | min(n, 20) | broj mrava po iteraciji | Dorigo i sar. (1996) koriste n mrava i nalaze da je najbolji broj blizu n; ovdje je ograničen na 20 zbog brzine u browseru |
 | | `iterations` | 100 | broj iteracija | izabrano |
-| | `rho` | 0.5 | udio feromona koji isparava po iteraciji | literatura; podešavanje nije dalo razliku veću od šuma |
-| | `pheromone_weight` | 1.0 | uticaj feromona na izbor grane | Dorigo i Stützle |
-| | `distance_weight` | 3.0 | uticaj blizine na izbor grane | izabrano; podešavanje nije dalo razliku veću od šuma |
-| | početni feromon | broj mrava / L | L je dužina rute najbližeg susjeda | Dorigo i Stützle |
-| | nanošenje | 1 / dužina rute | svaki mrav nanosi na grane svoje rute | Dorigo i Stützle |
+| | `rho` | 0.5 | udio feromona koji isparava po iteraciji | Dorigo i sar. (1996): najbolja vrijednost za ovu varijantu |
+| | `pheromone_weight` | 1.0 | uticaj feromona na izbor grane | Dorigo i sar. (1996) |
+| | `distance_weight` | 3.0 | uticaj blizine na izbor grane | izabrano unutar opsega 1 do 5, u kom Dorigo i sar. (1996) dobijaju jednako dobre rezultate |
+| | početni feromon | broj mrava / L | L je dužina rute najbližeg susjeda | izabrano: toliko jedna iteracija nanese na granu kojom prođu svi mravi, ako su im rute dužine L |
+| | nanošenje | 1 / dužina rute | svaki mrav nanosi na grane svoje rute | Stützle i Dorigo (1999), jednačina 1.3 |
 
-Izvor za koloniju mrava: M. Dorigo, T. Stützle, *Ant Colony Optimization*, MIT Press, 2004, poglavlje 3 (Ant System). Za simulirano kaljenje ne postoje opšte preporučene vrijednosti.
+Izvori za koloniju mrava, provjereni na tekstu radova:
+
+- M. Dorigo, V. Maniezzo, A. Colorni, „The Ant System: Optimization by a colony of cooperating agents”, *IEEE Transactions on Systems, Man, and Cybernetics, Part B*, 26(1), 1996, str. 1–13. Za varijantu ant-cycle (današnji Ant System) najbolja ispitana kombinacija je α = 1, β = 5, ρ = 0,5 (ispitano je ρ ∈ {0,3; 0,5; 0,7; 0,9; 0,999}); kombinacije α = 1 sa β = 1, 2 i 5 daju isti rezultat na problemu Oliver30; broj mrava je jednak broju gradova. Ovdje su α `pheromone_weight`, β `distance_weight`, ρ `rho`.
+- T. Stützle, M. Dorigo, „ACO Algorithms for the Traveling Salesman Problem”, u: K. Miettinen i dr. (ur.), *Evolutionary Algorithms in Engineering and Computer Science*, John Wiley & Sons, 1999. Pravilo izbora grane, isparavanje (0 < ρ ≤ 1), nanošenje 1 / dužina rute i polazak mrava iz nasumičnih gradova.
+
+Knjiga M. Dorigo, T. Stützle, *Ant Colony Optimization* (MIT Press, 2004) nije bila dostupna za provjeru, pa se nijedna vrijednost ovdje ne oslanja na nju. Za simulirano kaljenje ne postoje opšte preporučene vrijednosti.
 
 Podešavanje (`benchmarks/tune.py`, rezultati u `benchmarks/tune_results.csv`) radi na nasumičnim instancama sa 30 i 60 gradova čija se sjemena ne koriste u mjerenjima: 5 instanci po veličini i 3 sjemena algoritma, dakle 30 pokretanja po kombinaciji. Najbolja je kombinacija sa najkraćom prosječnom rutom među onima koje su najviše dvostruko sporije od polazne. Ona se usvaja samo ako je razlika veća od šuma: svako pokretanje se upari sa pokretanjem polazne kombinacije na istoj instanci i sa istim sjemenom, i traži se da prosječno skraćenje bude veće od dvije standardne greške te uparene razlike.
 
