@@ -20,6 +20,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
+from matplotlib.ticker import MaxNLocator
 
 from benchmarks import fetch_tsplib
 from tsp import tsplib
@@ -116,6 +117,7 @@ def exact_times(data: dict[str, Any], out_dir: Path) -> list[Path]:
             )
     axes.set_yscale("log")
     axes.set_xlabel("Broj gradova n")
+    axes.xaxis.set_major_locator(MaxNLocator(integer=True))
     axes.set_ylabel("Vrijeme (s), medijana")
     axes.grid(True, which="major", alpha=0.3)
     axes.legend()
@@ -162,6 +164,7 @@ def held_karp_memory(data: dict[str, Any], out_dir: Path) -> list[Path]:
     )
     axes.set_yscale("log")
     axes.set_xlabel("Broj gradova n")
+    axes.xaxis.set_major_locator(MaxNLocator(integer=True))
     axes.set_ylabel("Vršna memorija (MB)")
     axes.grid(True, which="major", alpha=0.3)
     right = axes.twinx()
@@ -198,6 +201,7 @@ def quality_small(data: dict[str, Any], out_dir: Path) -> list[Path]:
             **style_of(name),
         )
     axes.set_xlabel("Broj gradova n")
+    axes.xaxis.set_major_locator(MaxNLocator(integer=True))
     axes.set_ylabel("Odstupanje od optimuma (%)")
     axes.grid(True, alpha=0.3)
     axes.legend(fontsize=8)

@@ -132,6 +132,46 @@ Podešavanje (`benchmarks/tune.py`, rezultati u `benchmarks/tune_results.csv`) r
 
 Težina grane u koloniji mrava ograničena je odozgo na konačnu vrijednost, pa veliki `distance_weight` uz gradove na istoj poziciji ne izaziva prekoračenje.
 
+## Rezultati mjerenja
+
+Mjereno 16. 12. 2026. na Apple silicon računaru (arm64, macOS 27.3), CPython 3.12.16. Mjeri se `solve()`, bez pravljenja matrice udaljenosti; za svaku instancu uzima se najmanje vrijeme ponovljenih pokretanja, a za svaki par (algoritam, n) medijana preko 10 nasumičnih instanci (preko 3 kad jedno pokretanje traje duže od 10 sekundi). Svi brojevi su u `web/data/benchmarks.json` i `benchmarks/results.csv`, a slike u `benchmarks/figures/`.
+
+**Tačni algoritmi.** Veličina raste od n = 4 dok jedno pokretanje staje u 60 sekundi i 2 GB.
+
+| Algoritam | Najveće n | Vrijeme na najvećem n | Izmjereni odnos t(n+1)/t(n) | Teorija |
+|---|---|---|---|---|
+| Gruba sila | 13 | 55,2 s | 9,9; 10,8; 11,7; 13,0 (za n = 9 do 12) | oko n |
+| Held-Karp | 23 | 22,0 s, 1,66 GB | 2,22; 2,26; 2,13; 2,18 (za n = 19 do 22) | oko 2 |
+| Grananje i ograničavanje | 19 | 17,8 s (raspon 0,8 do 29,8 s) | 1,8; 6,5; 2,0; 3,5 (za n = 15 do 18) | nema; zavisi od instance |
+
+Grubu silu zaustavlja vrijeme (n = 14 bi trajalo oko 12 minuta), Held-Karp memorija (tabela za n = 24 prelazi 2 GB), a grananje i ograničavanje procjena da bi n = 20 prešlo 60 sekundi. Odnos kod Held-Karpa je nešto iznad 2 jer složenost O(n²·2ⁿ) daje 2·((n+1)/n)².
+
+**Polinomski algoritmi.** Eksponent je nagib u log-log prikazu, bez veličina ispod n = 50.
+
+| Algoritam | Veličine | Izmjereni eksponent | Teorija |
+|---|---|---|---|
+| MST 2-aproksimacija | 50 do 2000 | 2,15 | 2 |
+| Najbliži susjed | 50 do 2000 | 2,20 | 2 |
+| Najjeftinije umetanje | 50 do 500 | 2,45 | najviše 3 |
+| 2-opt | 50 do 500 | 2,50 | 2 po prolazu; broj prolaza raste sa n |
+| Simulirano kaljenje | 50 do 500 | 1,31 | najviše 2 (broj poteza raste kao n, potez je O(n)) |
+| Kolonija mrava | 50 do 200 | 1,93 | 2 (broj mrava je za n ≥ 20 stalan) |
+
+Kaljenje raste sporije od granice jer se dio rute obrće ugrađenom operacijom nad listom, pa linearni član po potezu ima mali stalni činilac. Vrijeme 2-opta uključuje i početnu rutu najbližeg susjeda; prosječno mu treba 3,3 prolaza i 15 zamjena za n = 50, a 6,5 prolaza i 159 zamjena za n = 500.
+
+**Kvalitet.** Odstupanje od optimuma u procentima; za algoritme sa slučajnošću prosjek ± standardno odstupanje preko 10 sjemena. Na malim nasumičnim instancama (n = 6 do 22) optimum računa Held-Karp; na TSPLIB instancama se koristi objavljeni optimum.
+
+| Algoritam | eil51 | berlin52 | kroA100 | ch150 | kroA200 |
+|---|---|---|---|---|---|
+| MST 2-aproksimacija | 42,0 | 37,9 | 43,4 | 42,7 | 37,0 |
+| Najbliži susjed | 20,0 | 19,1 | 30,7 | 25,5 | 22,1 |
+| Najjeftinije umetanje | 16,0 | 19,4 | 17,2 | 22,5 | 20,3 |
+| 2-opt | 2,8 | 6,9 | 9,2 | 1,8 | 2,3 |
+| Simulirano kaljenje | 1,3 ± 1,2 | 1,7 ± 1,4 | 1,4 ± 0,7 | 2,9 ± 0,9 | 4,3 ± 1,3 |
+| Kolonija mrava | 7,0 ± 1,3 | 3,2 ± 1,3 | 9,8 ± 1,6 | 4,5 ± 0,8 | 15,5 ± 1,7 |
+
+Heuristike rade sa različitim budžetom rada, pa kvalitet treba čitati uz vrijeme: na kroA200 2-opt traje oko 4 ms, kaljenje 0,3 s, a kolonija mrava 1,6 s (slika `kvalitet_naspram_vremena`).
+
 ## Korišćenje AI alata
 
 > NACRT: tekst odobrava autor prije objavljivanja.
