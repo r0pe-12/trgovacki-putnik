@@ -103,6 +103,7 @@ def test_referenced_files_exist(path: Path):
 def test_vendor_has_licenses():
     for path in (
         WEB / "vendor" / "pyodide" / "LICENSE",
+        WEB / "vendor" / "gsap" / "README.md",
         FONTS / "LICENSE-Fraunces.txt",
         FONTS / "LICENSE-IBM-Plex.txt",
     ):

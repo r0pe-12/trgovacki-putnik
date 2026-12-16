@@ -230,3 +230,7 @@ Kolonija mrava zaostaje na većim instancama jer osnovni Ant System sa 20 mrava 
 ## Stranica
 
 Interaktivna stranica (`web/`) dolazi kasnije.
+
+### Tuđi kod na stranici
+
+Spisak sa verzijama, izvorima i licencama je u `web/vendor/README.md`. Prelazi na stranici idu kroz biblioteku GSAP (`web/vendor/gsap/gsap.min.js`, neizmijenjen fajl). GSAP je vlasništvo Webflow-a i koristi se pod „Standard ‘No Charge’ GSAP License” (<https://gsap.com/community/standard-license/>); ne potpada pod licencu ovog repozitorija.

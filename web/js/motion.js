@@ -1,48 +1,45 @@
-// Pokret. U ovom obliku: trenutno ili CSS prelaz i requestAnimationFrame.
-// Zadatak 13 dodaje GSAP bez izmjene potpisa (createMotion već prima `gsap`).
+// Pokret. Sve animacije stranice idu kroz ovaj objekat, a on kroz GSAP (window.gsap).
+// Bez GSAP-a i uz prefers-reduced-motion sve je trenutno; koraci algoritama ne idu ovuda.
 
-const EASE = {
-  linear: (t) => t,
-  out: (t) => 1 - (1 - t) ** 3,
-  inOut: (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2),
-};
+// Naša imena krivih → GSAP.
+const EASE = { linear: "none", out: "power3.out", inOut: "power3.inOut" };
 
-export function createMotion({
-  gsap = null,
-  reduced = false,
-  raf = (cb) => requestAnimationFrame(cb),
-  cancelRaf = (id) => cancelAnimationFrame(id),
-  now = () => performance.now(),
-} = {}) {
+export function createMotion({ gsap = null, reduced = false } = {}) {
   const rolls = new WeakMap(); // el → { value, anim }
 
   const motion = {
     gsap,
     reduced,
 
-    // t ide od 0 do 1; uz reduced ili trajanje 0 odmah 1.
-    tween(durationMs, onUpdate, { ease = "out" } = {}) {
-      if (motion.reduced || !(durationMs > 0)) {
+    // t ide od 0 do 1; uz reduced, bez GSAP-a ili uz trajanje 0 odmah 1.
+    // onDone se zove jednom, na kraju (ne poslije cancel).
+    tween(durationMs, onUpdate, { ease = "out", delay = 0, onDone = null } = {}) {
+      if (motion.reduced || !motion.gsap || !(durationMs > 0)) {
         onUpdate(1);
+        onDone?.();
         return { cancel() {} };
       }
-      const curve = EASE[ease] ?? EASE.out;
-      const start = now();
-      let id = 0;
       let live = true;
-      const frame = () => {
-        if (!live) return;
-        const t = Math.min(1, (now() - start) / durationMs);
-        onUpdate(t >= 1 ? 1 : curve(t));
-        if (t < 1) id = raf(frame);
-        else live = false;
-      };
-      id = raf(frame);
+      const target = { t: 0 };
+      const anim = motion.gsap.to(target, {
+        t: 1,
+        duration: durationMs / 1000,
+        delay: delay / 1000,
+        ease: EASE[ease] ?? EASE.out,
+        onUpdate() {
+          if (live) onUpdate(Math.min(1, target.t));
+        },
+        onComplete() {
+          if (!live) return;
+          live = false;
+          onDone?.();
+        },
+      });
       return {
         cancel() {
           if (!live) return;
           live = false;
-          cancelRaf(id);
+          anim.kill();
         },
       };
     },

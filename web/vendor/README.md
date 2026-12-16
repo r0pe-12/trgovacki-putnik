@@ -21,6 +21,20 @@ Fajlovi u ovom folderu nisu mijenjani i stoje uz svoj fajl licence.
 | `pyodide/pyodide-lock.json` | 119 077 | `5dc2fc119108bc148c7457dc86e7675b5c87e1cafd420b9c34c1eaef7b36c010` |
 | `pyodide/LICENSE` | 16 725 | `1f256ecad192880510e84ad60474eab7589218784b9a50bc7ceee34c2b91f1d5` |
 
+## GSAP
+
+| | |
+|---|---|
+| Ime | GSAP, samo jezgro |
+| Verzija | 3.15.1 |
+| Licenca | Standard ‘No Charge’ GSAP License (<https://gsap.com/community/standard-license/>); vlasništvo Webflow-a, ne potpada pod licencu ovog repozitorija. Pojedinosti: `gsap/README.md` |
+| Izvor | npm paket `gsap`, `dist/gsap.min.js` |
+| Preuzeto | 16. 12. 2026. |
+
+| Fajl | Veličina (B) | sha256 |
+|---|---:|---|
+| `gsap/gsap.min.js` | 73 357 | `3d1bea374ab1b703cc5c4105358eec63c4465efdc573931dc116e34a0a190c1b` |
+
 ## Lucide (ikone)
 
 | | |
