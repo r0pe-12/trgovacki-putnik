@@ -30,6 +30,20 @@ test("limits table", () => {
   }
 });
 
+// Pravilo zaključavanja (benchmarks/browser/README.md): izmjereno vrijeme na
+// granici, pomnoženo sa 3 za sporije računare, ostaje ispod 10 sekundi.
+test("measured reference times keep a threefold reserve", () => {
+  for (const [algo, { ref }] of Object.entries(LIMITS)) {
+    const worst = ref.hi ?? ref.seconds;
+    assert.ok(worst > 0, algo);
+    assert.ok(worst * 3 <= 10, algo);
+    if (ref.lo !== undefined) assert.ok(ref.lo > 0 && ref.lo <= ref.hi, algo);
+  }
+  assert.equal(LIMITS.brute_force.ref.seconds, 0.72);
+  assert.deepEqual(LIMITS.branch_and_bound.ref, { n: 14, lo: 0.097, hi: 1.89 });
+  assert.equal(LIMITS.held_karp.ref.seconds, 2.15);
+});
+
 test("canRun and detailFor", () => {
   assert.equal(canRun("brute_force", 11), true);
   assert.equal(canRun("brute_force", 12), false);

@@ -3,21 +3,23 @@
 // max       najveći n za koji se algoritam pokreće u browseru
 // fullUpTo  do kog n se javlja svaki korak ("full"); iznad toga uzorak ("summary")
 // model     kako vrijeme raste sa n, za procjenu iznad granice
-// ref       izmjereno vrijeme solve() na granici (benchmarks/browser/README.md)
+// ref       izmjereno vrijeme solve() na granici: Chrome 159, Apple M5 Pro, 16. 12. 2026.
+//           (benchmarks/browser/README.md); za grananje i ograničavanje medijana i
+//           najgori od 20 rasporeda
 import { formatDuration, formatInt, plural, routeCount } from "./format.js";
 
 export const MAX_CITIES = 200;
 
 export const LIMITS = {
-  brute_force: { max: 11, fullUpTo: 7, model: "factorial", ref: { n: 11, seconds: 0.73 } },
-  branch_and_bound: { max: 14, fullUpTo: 9, model: "bnb", ref: { n: 14, lo: 0.105, hi: 1.88 } },
-  held_karp: { max: 19, fullUpTo: 7, model: "held_karp", ref: { n: 19, seconds: 2.22 } },
-  ant_colony: { max: 60, fullUpTo: 60, model: "quadratic", ref: { n: 60, seconds: 0.31 } },
-  simulated_annealing: { max: 200, fullUpTo: 7, model: "quadratic", ref: { n: 200, seconds: 0.67 } },
-  two_opt: { max: 200, fullUpTo: 30, model: "quadratic", ref: { n: 200, seconds: 0.01 } },
-  cheapest_insertion: { max: 200, fullUpTo: 30, model: "quadratic", ref: { n: 200, seconds: 0.013 } },
-  nearest_neighbor: { max: 200, fullUpTo: 200, model: "quadratic", ref: { n: 200, seconds: 0.00078 } },
-  mst_approx: { max: 200, fullUpTo: 200, model: "quadratic", ref: { n: 200, seconds: 0.00165 } },
+  brute_force: { max: 11, fullUpTo: 7, model: "factorial", ref: { n: 11, seconds: 0.72 } },
+  branch_and_bound: { max: 14, fullUpTo: 9, model: "bnb", ref: { n: 14, lo: 0.097, hi: 1.89 } },
+  held_karp: { max: 19, fullUpTo: 7, model: "held_karp", ref: { n: 19, seconds: 2.15 } },
+  ant_colony: { max: 60, fullUpTo: 60, model: "quadratic", ref: { n: 60, seconds: 0.3 } },
+  simulated_annealing: { max: 200, fullUpTo: 7, model: "quadratic", ref: { n: 200, seconds: 0.68 } },
+  two_opt: { max: 200, fullUpTo: 30, model: "quadratic", ref: { n: 200, seconds: 0.011 } },
+  cheapest_insertion: { max: 200, fullUpTo: 30, model: "quadratic", ref: { n: 200, seconds: 0.014 } },
+  nearest_neighbor: { max: 200, fullUpTo: 200, model: "quadratic", ref: { n: 200, seconds: 0.00075 } },
+  mst_approx: { max: 200, fullUpTo: 200, model: "quadratic", ref: { n: 200, seconds: 0.00162 } },
 };
 
 export function canRun(algo, n) {
