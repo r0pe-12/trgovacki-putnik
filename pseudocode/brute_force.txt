@@ -1,0 +1,7 @@
+L1	najbolja ← nema; najbolja_dužina ← ∞
+L2	za svaku permutaciju p gradova 1, …, n−1:
+L3	    ako je prvi grad u p veći od posljednjeg: preskoči (ogledalo već provjerene rute)
+L4	    dužina ← dužina rute 0, p, pa nazad u 0
+L5	    ako je dužina < najbolja_dužina − ε:
+L6	        najbolja ← (0, p); najbolja_dužina ← dužina
+L7	vrati najbolju

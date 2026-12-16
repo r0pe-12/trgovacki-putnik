@@ -4,8 +4,9 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from typing import Any
 
-from tsp.algorithms import nearest_neighbor
+from tsp.algorithms import brute_force, nearest_neighbor
 from tsp.core import Tour
+from tsp.trace import brute_force as brute_force_trace
 from tsp.trace import nearest_neighbor as nearest_neighbor_trace
 
 
@@ -25,6 +26,16 @@ class AlgorithmInfo:
 
 # Redosljed: tačni, aproksimacioni, konstruktivni, lokalna pretraga, metaheuristike.
 _ALL: list[AlgorithmInfo] = [
+    AlgorithmInfo(
+        name="brute_force",
+        title="Gruba sila",
+        group="exact",
+        solve=brute_force.solve,
+        steps=brute_force_trace.steps,
+        exact=True,
+        randomized=False,
+        cli_max_n=12,
+    ),
     AlgorithmInfo(
         name="nearest_neighbor",
         title="Najbliži susjed",

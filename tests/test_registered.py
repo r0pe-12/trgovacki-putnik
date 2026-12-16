@@ -3,8 +3,9 @@
 import pytest
 
 from tests.helpers import drain
-from tsp.algorithms import nearest_neighbor
+from tsp.algorithms import brute_force, nearest_neighbor
 from tsp.core import Instance, canonical, random_instance
+from tsp.trace import brute_force as brute_force_trace
 from tsp.trace import nearest_neighbor as nearest_neighbor_trace
 
 
@@ -46,3 +47,20 @@ def test_nn_bad_start() -> None:
             nearest_neighbor.solve(inst, start=start)
         with pytest.raises(ValueError):
             nearest_neighbor_trace.steps(inst, start=start)
+
+
+@pytest.mark.parametrize(("n", "routes"), [(5, 12), (6, 60), (7, 360)])
+def test_brute_force_route_count(n: int, routes: int) -> None:
+    steps = drain(brute_force_trace.steps(random_instance(n, 1)))
+    assert steps[-1]["routes"] == routes
+    tries = [s for s in steps if s["type"] == "try"]
+    assert len(tries) == routes
+    # Nijedna ruta se ne provjerava dvaput, ni kao ogledalo.
+    assert len({canonical(s["order"]) for s in tries}) == routes
+
+
+def test_brute_force_improve_is_decreasing() -> None:
+    inst = random_instance(7, 4)
+    lengths = [s["length"] for s in brute_force_trace.steps(inst) if s["type"] == "improve"]
+    assert lengths == sorted(lengths, reverse=True)
+    assert lengths[-1] == pytest.approx(brute_force.solve(inst).length)
