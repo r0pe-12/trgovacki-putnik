@@ -1,0 +1,12 @@
+L1	najbolja ← ruta najbližeg susjeda iz grada 0
+L2	min(v) ← dužina najjeftinije grane grada v, za svaki grad v
+L3	pretraga(put, cijena):
+L4	    ako put sadrži sve gradove:
+L5	        ako je cijena + d(posljednji, 0) < dužina najbolje − ε: najbolja ← put
+L6	        vrati se
+L7	    za svaki neposjećeni grad v, po rastućoj udaljenosti od posljednjeg grada puta:
+L8	        granica ← cijena + d(posljednji, v) + zbir min(u) po ostalim neposjećenim u + min(0)
+L9	        ako je granica ≥ dužina najbolje − ε: odsijeci granu
+L10	        inače: pretraga(put + v, cijena + d(posljednji, v))
+L11	pretraga([0], 0)
+L12	vrati najbolju

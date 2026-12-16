@@ -4,8 +4,16 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from typing import Any
 
-from tsp.algorithms import brute_force, held_karp, mst_approx, nearest_neighbor, two_opt
+from tsp.algorithms import (
+    branch_and_bound,
+    brute_force,
+    held_karp,
+    mst_approx,
+    nearest_neighbor,
+    two_opt,
+)
 from tsp.core import Tour
+from tsp.trace import branch_and_bound as branch_and_bound_trace
 from tsp.trace import brute_force as brute_force_trace
 from tsp.trace import held_karp as held_karp_trace
 from tsp.trace import mst_approx as mst_approx_trace
@@ -48,6 +56,16 @@ _ALL: list[AlgorithmInfo] = [
         exact=True,
         randomized=False,
         cli_max_n=22,
+    ),
+    AlgorithmInfo(
+        name="branch_and_bound",
+        title="Grananje i ograničavanje",
+        group="exact",
+        solve=branch_and_bound.solve,
+        steps=branch_and_bound_trace.steps,
+        exact=True,
+        randomized=False,
+        cli_max_n=30,
     ),
     AlgorithmInfo(
         name="mst_approx",
