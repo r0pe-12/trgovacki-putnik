@@ -61,10 +61,11 @@ uv run python -m benchmarks.fetch_tsplib   # preuzima TSPLIB instance
 uv run python -m benchmarks.tune           # podešavanje parametara metaheuristika
 uv run python -m benchmarks.run            # puno mjerenje
 uv run python -m benchmarks.run --quick    # kratka provjera
+uv run python -m benchmarks.run --only ant_colony   # ponavlja mjerenje jedne heuristike
 uv run python -m benchmarks.figures        # slike iz rezultata
 ```
 
-Rezultati idu u `web/data/benchmarks.json` i `benchmarks/results.csv`, a slike u `benchmarks/figures/`.
+Rezultati idu u `web/data/benchmarks.json` i `benchmarks/results.csv`, a slike u `benchmarks/figures/`. `--only IME` mjeri samo navedenu heuristiku i njene redove upisuje u postojeće rezultate, na istom računaru; koristi se kad se promijeni parametar jednog algoritma, da se ne ponavlja cijelo mjerenje. Uz vrijeme se bilježi i prosječan broj osnovnih operacija (`work`) po veličini; on ne zavisi od računara i ide samo u CSV.
 
 ## Algoritmi
 

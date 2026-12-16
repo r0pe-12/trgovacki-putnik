@@ -2,6 +2,8 @@
 
     python -m benchmarks.run            puno mjerenje
     python -m benchmarks.run --quick    najmanje veličine, po 2 instance, bez TSPLIB-a
+    python -m benchmarks.run --only IME ponavlja mjerenje jedne heuristike i upisuje ga
+                                        u postojeće rezultate (može se ponoviti)
 
 Izlaz: `web/data/benchmarks.json` (za stranicu) i `benchmarks/results.csv` (za izvještaj).
 Metodologija je opisana u README-u, u odjeljku „Rezultati mjerenja”.
@@ -20,7 +22,7 @@ import statistics
 import sys
 import time
 import tracemalloc
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -38,6 +40,18 @@ DEFAULT_CSV = ROOT / "benchmarks" / "results.csv"
 SEED_BASE = 1000
 MEMORY_LIMIT_BYTES = 2 * 1024**3
 EXACT_SAFETY_MAX_N = 40
+HEURISTICS: tuple[str, ...] = tuple(name for name, info in ALGORITHMS.items() if not info.exact)
+
+# Polja koja određuju red u svakoj listi JSON-a; po njima se spajaju djelimična mjerenja.
+JSON_KEYS: dict[str, tuple[str, ...]] = {
+    "time": ("algo", "n"),
+    "growth": ("algo", "kind", "n_from", "n_to"),
+    "memory": ("algo", "n"),
+    "two_opt": ("n",),
+    "quality_small": ("algo", "n"),
+    "quality_tsplib": ("algo", "instance"),
+}
+CSV_HEADER: list[str] = ["section", "algo", "n", "instance", "metric", "value"]
 
 
 @dataclass(frozen=True)
@@ -125,6 +139,31 @@ def mean_std(values: list[float]) -> tuple[float, float]:
     return statistics.fmean(values), statistics.pstdev(values) if len(values) > 1 else 0.0
 
 
+def log_slope(points: Sequence[tuple[float, float]]) -> float:
+    """Nagib prave kroz tačke (log x, log y), metodom najmanjih kvadrata."""
+    xs = [math.log(x) for x, _ in points]
+    ys = [math.log(y) for _, y in points]
+    mean_x = statistics.fmean(xs)
+    mean_y = statistics.fmean(ys)
+    return sum((x - mean_x) * (y - mean_y) for x, y in zip(xs, ys)) / sum(
+        (x - mean_x) ** 2 for x in xs
+    )
+
+
+def merge_rows[Row](old: Sequence[Row], new: Sequence[Row], key: Callable[[Row], Any]) -> list[Row]:
+    """Stari redovi, u kojima su oni sa istim ključem zamijenjeni novim; novi ključevi idu na kraj."""
+    fresh = {key(row): row for row in new}
+    return [fresh.pop(key(row), row) for row in old] + list(fresh.values())
+
+
+def machine_meta() -> dict[str, str]:
+    """Računar i verzija Pythona na kojima se mjeri."""
+    return {
+        "machine": f"{platform.platform()}, {platform.machine()}, {os.cpu_count()} jezgara",
+        "python": f"{platform.python_implementation()} {platform.python_version()}",
+    }
+
+
 def default_params() -> dict[str, dict[str, Any]]:
     """Podrazumijevane vrijednosti parametara svakog algoritma, iz potpisa solve()."""
     result: dict[str, dict[str, Any]] = {}
@@ -141,8 +180,10 @@ def default_params() -> dict[str, dict[str, Any]]:
 class Benchmark:
     """Jedno mjerenje: skuplja redove za JSON i CSV."""
 
-    def __init__(self, config: Config) -> None:
+    def __init__(self, config: Config, only: frozenset[str] = frozenset()) -> None:
         self.config = config
+        # Prazan skup znači sve algoritme; inače se mjere samo navedeni.
+        self.only = only
         self.time_rows: list[dict[str, Any]] = []
         self.growth_rows: list[dict[str, Any]] = []
         self.memory_rows: list[dict[str, Any]] = []
@@ -152,6 +193,26 @@ class Benchmark:
         self.csv_rows: list[tuple[str, str, int, str, str, float]] = []
         self.optimum_cache: dict[tuple[int, int], float] = {}
         self.exact_max_n: dict[str, int] = {}
+
+    def selected(self, name: str) -> bool:
+        """Da li se algoritam mjeri u ovom pokretanju."""
+        return not self.only or name in self.only
+
+    def adopt(self, previous: dict[str, Any]) -> None:
+        """Iz ranijih rezultata preuzima najveće n tačnih algoritama (za veličine kvaliteta)."""
+        for row in previous["time"]:
+            if ALGORITHMS[row["algo"]].exact:
+                name = row["algo"]
+                self.exact_max_n[name] = max(self.exact_max_n.get(name, 0), row["n"])
+
+    def sizes_of(self, name: str) -> list[int]:
+        """Veličine na kojima se mjeri heuristika."""
+        sizes = list(self.config.heuristic_sizes)
+        if name in ("nearest_neighbor", "mst_approx"):
+            sizes += list(self.config.large_sizes)
+        if name == "ant_colony":
+            sizes = [n for n in sizes if n <= self.config.ant_colony_max_n]
+        return sizes
 
     # --- vrijeme ---
 
@@ -209,15 +270,12 @@ class Benchmark:
     def time_all(self) -> None:
         """Vrijeme svih algoritama i izmjereni rast."""
         for name, info in ALGORITHMS.items():
+            if not self.selected(name):
+                continue
             if info.exact:
                 self.time_exact(name)
                 continue
-            sizes = list(self.config.heuristic_sizes)
-            if name in ("nearest_neighbor", "mst_approx"):
-                sizes += list(self.config.large_sizes)
-            if name == "ant_colony":
-                sizes = [n for n in sizes if n <= self.config.ant_colony_max_n]
-            for n in sizes:
+            for n in self.sizes_of(name):
                 self.time_rows.append(self.time_size(name, n))
         self.compute_growth()
 
@@ -236,13 +294,7 @@ class Benchmark:
             rows = [r for r in rows if r["n"] >= self.config.exponent_min_n and r["median_s"] > 0]
             if len(rows) < 2:
                 continue
-            xs = [math.log(r["n"]) for r in rows]
-            ys = [math.log(r["median_s"]) for r in rows]
-            mean_x = statistics.fmean(xs)
-            mean_y = statistics.fmean(ys)
-            slope = sum((x - mean_x) * (y - mean_y) for x, y in zip(xs, ys)) / sum(
-                (x - mean_x) ** 2 for x in xs
-            )
+            slope = log_slope([(r["n"], r["median_s"]) for r in rows])
             self.add_growth(name, "exponent", slope, rows[0]["n"], rows[-1]["n"])
 
     def add_growth(self, name: str, kind: str, value: float, n_from: int, n_to: int) -> None:
@@ -255,6 +307,8 @@ class Benchmark:
 
     def measure_memory(self) -> None:
         """Vršna memorija Held-Karpa (tracemalloc), u posebnom pokretanju."""
+        if not self.selected("held_karp"):
+            return
         solve = ALGORITHMS["held_karp"].solve
         for n in range(4, self.exact_max_n.get("held_karp", 3) + 1):
             instance = random_instance(n, SEED_BASE)
@@ -271,6 +325,8 @@ class Benchmark:
 
     def count_two_opt(self) -> None:
         """Prosječan broj prolaza i zamjena 2-opta po veličini."""
+        if not self.selected("two_opt"):
+            return
         steps = ALGORITHMS["two_opt"].steps
         for n in self.config.heuristic_sizes:
             passes: list[float] = []
@@ -287,6 +343,38 @@ class Benchmark:
             self.csv_rows.append(("two_opt", "two_opt", n, "mean", "passes", row["passes"]))
             self.csv_rows.append(("two_opt", "two_opt", n, "mean", "swaps", row["swaps"]))
         log("brojači two_opt: gotovo")
+
+    # --- broj operacija ---
+
+    def count_work(self) -> None:
+        """Prosječan broj osnovnih operacija (`work`) heuristika i njegov eksponent rasta.
+
+        Broj operacija ne zavisi od računara, pa pokazuje koliko izmjereni eksponent
+        vremena duguje algoritmu, a koliko računaru. Ide samo u CSV.
+        """
+        for name in HEURISTICS:
+            if not self.selected(name):
+                continue
+            steps = ALGORITHMS[name].steps
+            points: list[tuple[float, float]] = []
+            for n in self.sizes_of(name):
+                works: list[float] = []
+                for index in range(self.config.instances):
+                    instance = random_instance(n, SEED_BASE + index)
+                    last: dict[str, Any] = {}
+                    for last in steps(instance, detail="summary", minor_budget=1, key_budget=1):
+                        pass
+                    works.append(last["work"])
+                mean = statistics.fmean(works)
+                self.csv_rows.append(("work", name, n, "mean", "work", mean))
+                if n >= self.config.exponent_min_n:
+                    points.append((n, mean))
+            if len(points) >= 2:
+                label = f"from_{int(points[0][0])}"
+                self.csv_rows.append(
+                    ("growth", name, int(points[-1][0]), label, "work_exponent", log_slope(points))
+                )
+            log(f"broj operacija {name}: gotovo")
 
     # --- kvalitet ---
 
@@ -314,8 +402,8 @@ class Benchmark:
                 if (n, seed) not in self.optimum_cache:
                     self.optimum_cache[(n, seed)] = held_karp(instance).length
                 instances.append((seed, instance, self.optimum_cache[(n, seed)]))
-            for name, info in ALGORITHMS.items():
-                if info.exact:
+            for name in HEURISTICS:
+                if not self.selected(name):
                     continue
                 gaps: list[float] = []
                 for seed, instance, optimum in instances:
@@ -340,9 +428,10 @@ class Benchmark:
                 log(f"TSPLIB {instance_name}: fajl nije preuzet, preskačem")
                 continue
             instance = tsplib.load(path)
-            for name, info in ALGORITHMS.items():
-                if info.exact:
+            for name in HEURISTICS:
+                if not self.selected(name):
                     continue
+                info = ALGORITHMS[name]
                 gaps: list[float] = []
                 times: list[float] = []
                 seeds = range(self.config.quality_seeds) if info.randomized else [None]
@@ -380,8 +469,7 @@ class Benchmark:
         """Sadržaj fajla benchmarks.json."""
         return {
             "meta": {
-                "machine": f"{platform.platform()}, {platform.machine()}, {os.cpu_count()} jezgara",
-                "python": f"{platform.python_implementation()} {platform.python_version()}",
+                **machine_meta(),
                 "date": datetime.date.today().isoformat(),
                 "params": default_params(),
             },
@@ -393,29 +481,64 @@ class Benchmark:
             "quality_tsplib": self.quality_tsplib_rows,
         }
 
-    def write(self, json_path: Path, csv_path: Path) -> None:
-        """Upisuje JSON i CSV."""
-        json_path.parent.mkdir(parents=True, exist_ok=True)
-        json_path.write_text(
-            json.dumps(self.to_json(), ensure_ascii=False, indent=1) + "\n", encoding="utf-8"
-        )
-        csv_path.parent.mkdir(parents=True, exist_ok=True)
-        with csv_path.open("w", encoding="utf-8", newline="") as handle:
-            writer = csv.writer(handle)
-            writer.writerow(["section", "algo", "n", "instance", "metric", "value"])
-            for section, algo, n, instance, metric, value in self.csv_rows:
-                writer.writerow([section, algo, n, instance, metric, f"{value:.9g}"])
+    def csv_table(self) -> list[list[str]]:
+        """Redovi CSV fajla, bez zaglavlja."""
+        return [
+            [section, algo, str(n), instance, metric, f"{value:.9g}"]
+            for section, algo, n, instance, metric, value in self.csv_rows
+        ]
 
 
-def run(config: Config, json_path: Path, csv_path: Path) -> None:
-    """Cijelo mjerenje, redom: vrijeme, memorija, brojači 2-opta, kvalitet."""
-    benchmark = Benchmark(config)
+def read_csv(path: Path) -> list[list[str]]:
+    """Redovi postojećeg CSV fajla, bez zaglavlja."""
+    with path.open(encoding="utf-8", newline="") as handle:
+        return list(csv.reader(handle))[1:]
+
+
+def write(json_path: Path, csv_path: Path, data: dict[str, Any], table: list[list[str]]) -> None:
+    """Upisuje JSON i CSV."""
+    json_path.parent.mkdir(parents=True, exist_ok=True)
+    json_path.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    csv_path.parent.mkdir(parents=True, exist_ok=True)
+    with csv_path.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(CSV_HEADER)
+        writer.writerows(table)
+
+
+def run(config: Config, json_path: Path, csv_path: Path, only: Sequence[str] = ()) -> None:
+    """Mjerenje, redom: vrijeme, memorija, brojači 2-opta, broj operacija, kvalitet.
+
+    Uz `only` se mjere samo navedene heuristike, a njihovi redovi zamjenjuju stare u
+    postojećim fajlovima; ostali redovi ostaju netaknuti.
+    """
+    benchmark = Benchmark(config, frozenset(only))
+    previous: dict[str, Any] | None = None
+    if only:
+        previous = json.loads(json_path.read_text(encoding="utf-8"))
+        for key, value in machine_meta().items():
+            if previous["meta"][key] != value:
+                raise SystemExit(
+                    f"--only: postojeći rezultati su mjereni drugdje ({key}: "
+                    f"{previous['meta'][key]}), pa se vremena ne mogu miješati; "
+                    "pokreni puno mjerenje"
+                )
+        benchmark.adopt(previous)
     benchmark.time_all()
     benchmark.measure_memory()
     benchmark.count_two_opt()
+    benchmark.count_work()
     benchmark.quality_small()
     benchmark.quality_tsplib()
-    benchmark.write(json_path, csv_path)
+    data = benchmark.to_json()
+    table = benchmark.csv_table()
+    if previous is not None:
+        for section, fields in JSON_KEYS.items():
+            data[section] = merge_rows(
+                previous[section], data[section], lambda row, f=fields: tuple(row[k] for k in f)
+            )
+        table = merge_rows(read_csv(csv_path), table, lambda row: tuple(row[:5]))
+    write(json_path, csv_path, data, table)
     log(f"upisano: {json_path} i {csv_path}")
 
 
@@ -424,8 +547,16 @@ def main() -> None:
     parser.add_argument("--quick", action="store_true", help="kratko mjerenje za provjeru")
     parser.add_argument("--json", type=Path, default=DEFAULT_JSON, help="izlazni JSON")
     parser.add_argument("--csv", type=Path, default=DEFAULT_CSV, help="izlazni CSV")
+    parser.add_argument(
+        "--only",
+        action="append",
+        default=[],
+        choices=HEURISTICS,
+        metavar="IME",
+        help="ponovi mjerenje samo ove heuristike i upiši ga u postojeće rezultate",
+    )
     args = parser.parse_args()
-    run(QUICK if args.quick else FULL, args.json, args.csv)
+    run(QUICK if args.quick else FULL, args.json, args.csv, args.only)
 
 
 if __name__ == "__main__":

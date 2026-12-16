@@ -1,7 +1,10 @@
 """Testovi mjerenja: TSPLIB podaci, kratko mjerenje i slike."""
 
+import csv
 import inspect
 import json
+import math
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -82,6 +85,62 @@ def test_quick_run_schema(quick_json: Path) -> None:
     assert all(row["gap_mean"] >= -1e-9 for row in data["quality_small"])
     assert all(row["kind"] in ("exponent", "ratio") for row in data["growth"])
     assert (quick_json.parent / "results.csv").read_text(encoding="utf-8").startswith("section,")
+
+
+def test_quick_run_records_work(quick_json: Path) -> None:
+    with (quick_json.parent / "results.csv").open(encoding="utf-8", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    heuristics = {name for name, info in ALGORITHMS.items() if not info.exact}
+    work = [row for row in rows if row["section"] == "work"]
+    assert {row["algo"] for row in work} == heuristics
+    assert all(float(row["value"]) > 0 for row in work)
+    exponents = {
+        row["algo"]: float(row["value"]) for row in rows if row["metric"] == "work_exponent"
+    }
+    assert set(exponents) == heuristics
+    # Najbliži susjed čita n(n−1)/2 udaljenosti: između n = 10 i 20 eksponent je log2(190 / 45).
+    assert exponents["nearest_neighbor"] == pytest.approx(math.log2(190 / 45))
+
+
+def test_only_replaces_rows_of_one_algorithm(quick_json: Path, tmp_path: Path) -> None:
+    json_path = tmp_path / "benchmarks.json"
+    csv_path = tmp_path / "results.csv"
+    shutil.copy(quick_json, json_path)
+    shutil.copy(quick_json.parent / "results.csv", csv_path)
+    before = json.loads(json_path.read_text(encoding="utf-8"))
+    # Lažna stara vrijednost: poslije djelimičnog mjerenja mora nestati.
+    for row in before["time"]:
+        if row["algo"] in ("ant_colony", "two_opt"):
+            row["median_s"] = -1.0
+    json_path.write_text(json.dumps(before), encoding="utf-8")
+    command = [sys.executable, "-m", "benchmarks.run", "--quick", "--only", "ant_colony"]
+    command += ["--json", str(json_path), "--csv", str(csv_path)]
+    result = subprocess.run(command, cwd=ROOT, check=False, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    after = json.loads(json_path.read_text(encoding="utf-8"))
+    for key in SCHEMA:
+        assert len(after[key]) == len(before[key])
+        for old, new in zip(before[key], after[key], strict=True):
+            if old.get("algo") != "ant_colony":
+                assert new == old
+    times = {row["algo"]: row["median_s"] for row in after["time"]}
+    assert times["ant_colony"] > 0
+    assert times["two_opt"] == -1.0
+    old_csv = (quick_json.parent / "results.csv").read_text(encoding="utf-8").splitlines()
+    new_csv = csv_path.read_text(encoding="utf-8").splitlines()
+    assert [line.rsplit(",", 1)[0] for line in new_csv] == [
+        line.rsplit(",", 1)[0] for line in old_csv
+    ]
+    assert [line for line in new_csv if ",ant_colony," not in line] == [
+        line for line in old_csv if ",ant_colony," not in line
+    ]
+
+
+def test_only_rejects_exact_algorithm(tmp_path: Path) -> None:
+    command = [sys.executable, "-m", "benchmarks.run", "--quick", "--only", "held_karp"]
+    command += ["--json", str(tmp_path / "b.json"), "--csv", str(tmp_path / "r.csv")]
+    result = subprocess.run(command, cwd=ROOT, check=False, capture_output=True, text=True)
+    assert result.returncode == 2
 
 
 def test_tune_choose_respects_time_budget() -> None:
