@@ -3,6 +3,8 @@
 import { loadContent } from "./content.js";
 import { createEngine } from "./engine/bridge.js";
 import { motion } from "./motion.js";
+import * as lab from "./sections/lab.js";
+import { createStore } from "./store.js";
 import { initTheme } from "./theme.js";
 
 // [id sekcije, modul sa mount(el, app)]. Kasniji zadaci dopunjuju po jedan red;
@@ -10,7 +12,7 @@ import { initTheme } from "./theme.js";
 const SECTIONS = [
   ["uvod", null],
   ["problem", null],
-  ["laboratorija", null],
+  ["laboratorija", lab],
   ["trka", null],
   ["mjerenja", null],
   ["mapa", null],
@@ -63,7 +65,7 @@ async function boot() {
   initTheme();
   trackActiveSection();
 
-  const app = { engine: null, store: null, registry: null, content: null, motion };
+  const app = { engine: null, store: createStore(), registry: null, content: null, motion };
 
   try {
     app.registry = await loadJson(new URL("../data/registry.json", import.meta.url));
@@ -94,6 +96,8 @@ async function boot() {
       console.error(`sekcija ${id} se nije montirala`, error);
     }
   }
+  // Sadržaj sekcija je tek sada na stranici, pa se veza sa # ponovo prati.
+  if (location.hash.length > 1) document.getElementById(location.hash.slice(1))?.scrollIntoView();
 }
 
 boot();

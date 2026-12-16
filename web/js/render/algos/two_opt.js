@@ -24,7 +24,7 @@ function startOrder(ctx) {
   return Array.from({ length: ctx.n }, (_, i) => i);
 }
 
-// Mjesto značke: od sredine četiri grada, dalje od sredine platna.
+// Mjesto značke: oko sredine četiri grada, na strani gdje je najdalje od svih gradova.
 function badgeAnchor(stage, points, cities) {
   let x = 0;
   let y = 0;
@@ -33,11 +33,25 @@ function badgeAnchor(stage, points, cities) {
     x += px / cities.length;
     y += py / cities.length;
   }
-  const dx = x - stage.width / 2;
-  const dy = y - stage.height / 2;
-  const size = Math.hypot(dx, dy);
-  if (!(size > 1)) return [x, y + BADGE_OFFSET];
-  return [x + (dx / size) * BADGE_OFFSET, y + (dy / size) * BADGE_OFFSET];
+  const screens = points.map(([wx, wy]) => stage.toScreen(wx, wy));
+  let best = [x, y + BADGE_OFFSET];
+  let bestScore = -Infinity;
+  for (let k = 0; k < 8; k += 1) {
+    const angle = (k * Math.PI) / 4;
+    const cx = x + Math.cos(angle) * BADGE_OFFSET * 1.3;
+    const cy = y + Math.sin(angle) * BADGE_OFFSET;
+    let score = 120;
+    for (const [px, py] of screens) {
+      // Značka je šira nego viša, pa se vodoravna udaljenost računa blaže.
+      score = Math.min(score, Math.hypot((px - cx) * 0.55, py - cy));
+    }
+    if (cx < 70 || cx > stage.width - 70 || cy < 60 || cy > stage.height - 60) score -= 200;
+    if (score > bestScore) {
+      bestScore = score;
+      best = [cx, cy];
+    }
+  }
+  return best;
 }
 
 export default {
