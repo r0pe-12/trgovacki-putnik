@@ -4,9 +4,10 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from typing import Any
 
-from tsp.algorithms import brute_force, nearest_neighbor
+from tsp.algorithms import brute_force, held_karp, nearest_neighbor
 from tsp.core import Tour
 from tsp.trace import brute_force as brute_force_trace
+from tsp.trace import held_karp as held_karp_trace
 from tsp.trace import nearest_neighbor as nearest_neighbor_trace
 
 
@@ -35,6 +36,16 @@ _ALL: list[AlgorithmInfo] = [
         exact=True,
         randomized=False,
         cli_max_n=12,
+    ),
+    AlgorithmInfo(
+        name="held_karp",
+        title="Held-Karp",
+        group="exact",
+        solve=held_karp.solve,
+        steps=held_karp_trace.steps,
+        exact=True,
+        randomized=False,
+        cli_max_n=22,
     ),
     AlgorithmInfo(
         name="nearest_neighbor",

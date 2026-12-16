@@ -1,0 +1,9 @@
+L1	za svaki grad j ≠ 0: C[{0, j}, j] ← d(0, j)
+L2	za veličinu s = 2, …, n−1:
+L3	    za svaki podskup S gradova 1, …, n−1 veličine s:
+L4	        za svaki grad j u S:
+L5	            C[S ∪ {0}, j] ← min po k u S, k ≠ j: C[S ∪ {0} \ {j}, k] + d(k, j)
+L6	            prethodnik[S ∪ {0}, j] ← k za koje je minimum dostignut
+L7	dužina ← min po j ≠ 0: C[svi gradovi, j] + d(j, 0)
+L8	rekonstruiši rutu unazad, od posljednjeg grada, po nizu prethodnika
+L9	vrati rutu

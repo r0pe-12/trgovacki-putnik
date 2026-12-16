@@ -1,11 +1,14 @@
 """Testovi četiri prijavljena algoritma."""
 
+import itertools
+
 import pytest
 
-from tests.helpers import drain
-from tsp.algorithms import brute_force, nearest_neighbor
+from tests.helpers import close, drain
+from tsp.algorithms import brute_force, held_karp, nearest_neighbor
 from tsp.core import Instance, canonical, random_instance
 from tsp.trace import brute_force as brute_force_trace
+from tsp.trace import held_karp as held_karp_trace
 from tsp.trace import nearest_neighbor as nearest_neighbor_trace
 
 
@@ -64,3 +67,52 @@ def test_brute_force_improve_is_decreasing() -> None:
     lengths = [s["length"] for s in brute_force_trace.steps(inst) if s["type"] == "improve"]
     assert lengths == sorted(lengths, reverse=True)
     assert lengths[-1] == pytest.approx(brute_force.solve(inst).length)
+
+
+@pytest.mark.parametrize(("n", "states"), [(5, 32), (6, 80)])
+def test_held_karp_states(n: int, states: int) -> None:
+    steps = drain(held_karp_trace.steps(random_instance(n, 1)))
+    assert steps[-1]["states"] == states
+    subsets = [s for s in steps if s["type"] == "subset"]
+    assert len(subsets) == states
+    assert len({(s["mask"], s["end"]) for s in subsets}) == states
+    # Maska je skup gradova: sadrži grad 0 i krajnji grad.
+    assert all(s["mask"] & 1 and s["mask"] >> s["end"] & 1 for s in subsets)
+
+
+def test_held_karp_level_steps() -> None:
+    for n in (5, 6, 7):
+        steps = drain(held_karp_trace.steps(random_instance(n, 2)))
+        assert [s["size"] for s in steps if s["type"] == "level"] == list(range(1, n))
+
+
+def test_held_karp_reconstruct() -> None:
+    inst = random_instance(7, 3)
+    steps = drain(held_karp_trace.steps(inst))
+    edges = [s["edge"] for s in steps if s["type"] == "reconstruct"]
+    assert len(edges) == inst.n
+    order = steps[-1]["order"]
+    tour_edges = {frozenset((order[k - 1], order[k])) for k in range(inst.n)}
+    assert {frozenset(e) for e in edges} == tour_edges
+    assert close(sum(inst.dist[a][b] for a, b in edges), steps[-1]["length"])
+
+
+def test_held_karp_subset_costs_are_optimal_paths() -> None:
+    inst = random_instance(6, 5)
+    for step in held_karp_trace.steps(inst):
+        if step["type"] != "subset":
+            continue
+        end = step["end"]
+        inner = [c for c in range(1, inst.n) if step["mask"] >> c & 1 and c != end]
+        best = min(
+            sum(inst.dist[a][b] for a, b in itertools.pairwise((0, *perm, end)))
+            for perm in itertools.permutations(inner)
+        )
+        assert close(step["cost"], best)
+
+
+@pytest.mark.slow
+def test_held_karp_n10() -> None:
+    for seed in (1, 2):
+        inst = random_instance(10, seed)
+        assert close(held_karp.solve(inst).length, brute_force.solve(inst).length)
