@@ -139,25 +139,25 @@ Svaki korak nosi `work`: broj osnovnih operacija do tog trenutka. Osnovna operac
 
 ## Parametri
 
-Vrijednosti su zadate u odnosu na instancu, pa znače isto na platnu i na mapi. „Prosječna dužina grane” je prosjek udaljenosti svih parova gradova.
+Vrijednosti su zadate u odnosu na instancu, pa znače isto na platnu i na mapi. „Prosječna dužina grane” je prosjek udaljenosti svih parova gradova. Kolona „U pseudokodu” kaže kako se parametar zove u fajlovima `pseudocode/*.txt`, gdje se ne koriste imena iz koda.
 
-| Algoritam | Parametar | Podrazumijevano | Značenje | Izvor |
-|---|---|---|---|---|
-| `nearest_neighbor` | `start` | 0 | početni grad | |
-| `two_opt` | `initial` | ruta najbližeg susjeda iz grada 0 | početna ruta | |
-| `simulated_annealing` | `seed` | 0 | sjeme generatora slučajnih brojeva | |
-| | `t0_factor` | 1.0 | početna temperatura = faktor × prosječna dužina grane | izabrano |
-| | `cooling` | 0.98 | množilac temperature poslije svakog nivoa | podešavanje (`benchmarks/tune.py`) |
-| | `moves_per_temp` | 20·n | broj poteza po nivou temperature | podešavanje (`benchmarks/tune.py`) |
-| | `t_end_factor` | 0.001 | kraj kad temperatura padne ispod faktor × prosječna dužina grane | izabrano |
-| `ant_colony` | `seed` | 0 | sjeme generatora slučajnih brojeva | |
-| | `ants` | min(n, 20) | broj mrava po iteraciji | Dorigo i sar. (1996) koriste n mrava i nalaze da je najbolji broj blizu n; ovdje je ograničen na 20 zbog brzine u browseru |
-| | `iterations` | 100 | broj iteracija | izabrano |
-| | `rho` | 0.3 | udio feromona koji isparava po iteraciji | podešavanje (`benchmarks/tune.py`); Dorigo i sar. (1996) ispituju vrijednosti od 0,3 naviše |
-| | `pheromone_weight` | 1.0 | uticaj feromona na izbor grane | Dorigo i sar. (1996) |
-| | `distance_weight` | 5.0 | uticaj blizine na izbor grane | podešavanje (`benchmarks/tune.py`); i kod Doriga i sar. (1996) je 5 u najboljoj kombinaciji |
-| | početni feromon | broj mrava / L | L je dužina rute najbližeg susjeda | izabrano: toliko jedna iteracija nanese na granu kojom prođu svi mravi, ako su im rute dužine L |
-| | nanošenje | 1 / dužina rute | svaki mrav nanosi na grane svoje rute | Stützle i Dorigo (1999), jednačina 1.3 |
+| Algoritam | Parametar | U pseudokodu | Podrazumijevano | Značenje | Izvor |
+|---|---|---|---|---|---|
+| `nearest_neighbor` | `start` | polazni grad | 0 | početni grad | |
+| `two_opt` | `initial` | početna ruta | ruta najbližeg susjeda iz grada 0 | početna ruta | |
+| `simulated_annealing` | `seed` | | 0 | sjeme generatora slučajnih brojeva | |
+| | `t0_factor` | faktor početne temperature | 1.0 | početna temperatura = faktor × prosječna dužina grane | izabrano |
+| | `cooling` | α, faktor hlađenja | 0.98 | množilac temperature poslije svakog nivoa | podešavanje (`benchmarks/tune.py`) |
+| | `moves_per_temp` | p, broj poteza po temperaturi | 20·n | broj poteza po nivou temperature | podešavanje (`benchmarks/tune.py`) |
+| | `t_end_factor` | faktor krajnje temperature | 0.001 | kraj kad temperatura padne ispod faktor × prosječna dužina grane | izabrano |
+| `ant_colony` | `seed` | | 0 | sjeme generatora slučajnih brojeva | |
+| | `ants` | m, broj mrava | min(n, 20) | broj mrava po iteraciji | Dorigo i sar. (1996) koriste n mrava i nalaze da je najbolji broj blizu n; ovdje je ograničen na 20 zbog brzine u browseru |
+| | `iterations` | zadati broj iteracija | 100 | broj iteracija | izabrano |
+| | `rho` | ρ, udio feromona koji ispari | 0.3 | udio feromona koji isparava po iteraciji | podešavanje (`benchmarks/tune.py`); Dorigo i sar. (1996) ispituju vrijednosti od 0,3 naviše |
+| | `pheromone_weight` | α, uticaj feromona | 1.0 | uticaj feromona na izbor grane | Dorigo i sar. (1996) |
+| | `distance_weight` | β, uticaj blizine | 5.0 | uticaj blizine na izbor grane | podešavanje (`benchmarks/tune.py`); i kod Doriga i sar. (1996) je 5 u najboljoj kombinaciji |
+| | početni feromon | m / L (linija L1) | broj mrava / L | L je dužina rute najbližeg susjeda | izabrano: toliko jedna iteracija nanese na granu kojom prođu svi mravi, ako su im rute dužine L |
+| | nanošenje | 1 / dužina rute (linija L8) | 1 / dužina rute | svaki mrav nanosi na grane svoje rute | Stützle i Dorigo (1999), jednačina 1.3 |
 
 Izvori za koloniju mrava, provjereni na tekstu radova:
 

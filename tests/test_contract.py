@@ -1,12 +1,14 @@
 """Ugovorni testovi: isti skup provjera za svaki algoritam iz registra."""
 
+import inspect
 import itertools
 import json
+import re
 from typing import Any
 
 import pytest
 
-from tests.helpers import close, drain, optimal_length, pseudocode_labels
+from tests.helpers import PSEUDOCODE_DIR, close, drain, optimal_length, pseudocode_labels
 from tsp.core import Instance, canonical, random_instance, tour_length
 from tsp.registry import ALGORITHMS, AlgorithmInfo
 
@@ -110,6 +112,18 @@ def test_lines_exist_in_pseudocode(info: AlgorithmInfo) -> None:
     for inst in INSTANCES:
         for step in info.steps(inst):
             assert step["line"] in labels
+
+
+@each_algorithm
+def test_pseudocode_does_not_use_parameter_identifiers(info: AlgorithmInfo) -> None:
+    """Pseudokod se čita bez koda: parametri su napisani riječima ili oznakama."""
+    common = {"instance", "detail", "minor_budget", "key_budget"}
+    names = [name for name in inspect.signature(info.steps).parameters if name not in common]
+    text = (PSEUDOCODE_DIR / f"{info.name}.txt").read_text(encoding="utf-8")
+    for name in names:
+        assert not re.search(rf"(?<!\w){re.escape(name)}(?!\w)", text), (
+            f"{info.name}: u pseudokodu stoji ime parametra {name}"
+        )
 
 
 @each_algorithm
