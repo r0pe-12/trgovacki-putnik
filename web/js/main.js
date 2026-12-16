@@ -9,6 +9,7 @@ import * as lab from "./sections/lab.js";
 import * as map from "./sections/map.js";
 import * as outro from "./sections/outro.js";
 import * as problem from "./sections/problem.js";
+import * as race from "./sections/race.js";
 import { createStore } from "./store.js";
 import { initTheme } from "./theme.js";
 
@@ -18,7 +19,7 @@ const SECTIONS = [
   ["uvod", intro],
   ["problem", problem],
   ["laboratorija", lab],
-  ["trka", null],
+  ["trka", race],
   ["mjerenja", charts],
   ["mapa", map],
   ["kraj", outro],

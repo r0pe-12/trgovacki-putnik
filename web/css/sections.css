@@ -134,6 +134,218 @@
   gap: var(--s-4);
 }
 
+/* Trka: panel brojača (broj, skala, dugmad i brzina). */
+.race-meter {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 640px) auto;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--s-8);
+  padding: 22px var(--s-6);
+  margin-bottom: var(--s-6);
+}
+.race-work {
+  margin-top: var(--s-1);
+  font-size: 68px;
+  font-weight: 500;
+  letter-spacing: -2.5px;
+  line-height: 1.1;
+  color: var(--text);
+  white-space: nowrap;
+}
+/* Broj sa više od sedam znakova staje u kolonu sa manjim slovima. */
+.race-work.is-long {
+  font-size: 46px;
+  letter-spacing: -1.5px;
+  line-height: 1.63;
+}
+.race-scale {
+  min-width: 0;
+}
+.race-scale-marks {
+  position: relative;
+  height: 30px;
+}
+.race-mark {
+  position: absolute;
+  top: 2px;
+  transform: translateX(-50%);
+}
+.race-mark[data-row="1"] {
+  top: 16px;
+}
+.race-scale-track {
+  position: relative;
+  height: 2px;
+  background: var(--line);
+}
+.race-scale-fill {
+  position: absolute;
+  left: 0;
+  top: -1px;
+  height: 4px;
+  background: var(--text);
+}
+.race-scale-needle {
+  position: absolute;
+  top: -34px;
+  width: 2px;
+  height: 40px;
+  margin-left: -1px;
+  background: var(--text);
+}
+.race-scale-ticks {
+  position: relative;
+  height: 30px;
+}
+.race-tick {
+  position: absolute;
+  top: 0;
+  padding-top: 12px;
+  transform: translateX(-50%);
+  font-size: 11px;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.race-tick::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 1px;
+  height: 6px;
+  background: var(--text-3);
+}
+.race-tick.is-first {
+  transform: none;
+}
+.race-tick.is-first::before {
+  left: 0;
+}
+.race-scale-note {
+  min-height: 40px;
+  margin-top: var(--s-2);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+.race-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--s-4);
+}
+.race-buttons {
+  display: flex;
+  gap: var(--s-3);
+}
+.race-btn-icon {
+  display: inline-flex;
+}
+
+/* Trka: panel učesnika sa platnom visine 184. */
+.race-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  min-height: 268px;
+  padding: 14px;
+  border: 1px solid transparent;
+}
+.race-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+.race-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+.race-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.race-status .icon {
+  width: 12px;
+  height: 12px;
+}
+.race-status[data-kind="work"]::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text);
+}
+.race-status[data-kind="off"],
+.race-status[data-kind="wait"] {
+  color: var(--text-3);
+}
+.race-panel canvas {
+  display: block;
+  width: 100%;
+  height: 184px;
+}
+.race-foot {
+  min-height: 18px;
+  font-size: 12px;
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.race-panel.is-off {
+  background: none;
+  border: 1px dashed var(--line);
+}
+.race-panel.is-off .race-name {
+  color: var(--text-2);
+}
+.race-panel.is-off .mark {
+  opacity: 0.5;
+}
+.race-off {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--s-2);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+.race-off-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+.race-off-hint {
+  color: var(--text-3);
+}
+.race-table {
+  margin-top: var(--s-6);
+}
+.race-table th.num,
+.race-table td.num {
+  width: 170px;
+}
+.race-notes {
+  margin-top: var(--s-6);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-2);
+}
+#trka .notice {
+  margin-bottom: var(--s-4);
+}
+
 /* Mjerenja: grafikon i kolona širine 400; ispod grafikon i tabela širine 576. */
 .charts-top {
   display: grid;
