@@ -181,11 +181,11 @@ Mjereno 16. 12. 2026. na Apple silicon računaru (arm64, macOS 27.3), CPython 3.
 
 | Algoritam | Najveće n | Vrijeme na najvećem n | Izmjereni odnos t(n+1)/t(n) | Teorija |
 |---|---|---|---|---|
-| Gruba sila | 13 | 55,2 s | 9,9; 10,8; 11,7; 13,0 (za n = 9 do 12) | između n i n + 1 |
-| Held-Karp | 23 | 22,0 s, 1,66 GB | 2,22; 2,26; 2,13; 2,18 (za n = 19 do 22) | oko 2 |
-| Grananje i ograničavanje | 19 | 17,8 s (raspon 0,8 do 29,8 s) | 1,8; 6,5; 2,0; 3,5 (za n = 15 do 18) | nema; zavisi od instance |
+| Gruba sila | 13 | 55,2 s | 9,9–13,0 (9,9; 10,8; 11,7; 13,0 za n = 9 do 12) | između n i n + 1 |
+| Held-Karp | 23 | 22,0 s, 1,66 GB | 2,13–2,26 (2,22; 2,26; 2,13; 2,18 za n = 19 do 22) | oko 2 |
+| Grananje i ograničavanje | 19 | 17,8 s (raspon 0,8 do 29,8 s) | 1,8–6,5 (1,8; 6,5; 2,0; 3,5 za n = 15 do 18) | nema; zavisi od instance |
 
-Grubu silu zaustavlja vrijeme (n = 14 bi trajalo oko 12 minuta), Held-Karp memorija (tabela za n = 24 prelazi 2 GB), a grananje i ograničavanje procjena da bi n = 20 prešlo 60 sekundi. Kod grube sile broj ruta raste n puta, a svaka ruta je za jedan grad duža, pa je očekivani odnos između n i n + 1. Odnos kod Held-Karpa je nešto iznad 2 jer složenost O(n²·2ⁿ) daje 2·((n+1)/n)². Tabela Held-Karpa rezerviše n·2ⁿ ćelija, a koristi polovinu, jer svaka maska sadrži grad 0; indeks `maska·n + grad` je zadržan zbog jednostavnosti, po cijenu dvostruke memorije (red veličine O(n·2ⁿ) ostaje isti).
+Izmjereni odnos je raspon na četiri najveće izmjerene veličine, sa pojedinačnim vrijednostima u zagradi; isti raspon prikazuje stranica u tabeli rasta (`ratioRange` u `web/js/sections/chart-math.js`). Grubu silu zaustavlja vrijeme (n = 14 bi trajalo oko 12 minuta), Held-Karp memorija (tabela za n = 24 prelazi 2 GB), a grananje i ograničavanje procjena da bi n = 20 prešlo 60 sekundi. Kod grube sile broj ruta raste n puta, a svaka ruta je za jedan grad duža, pa je očekivani odnos između n i n + 1. Odnos kod Held-Karpa je nešto iznad 2 jer složenost O(n²·2ⁿ) daje 2·((n+1)/n)². Tabela Held-Karpa rezerviše n·2ⁿ ćelija, a koristi polovinu, jer svaka maska sadrži grad 0; indeks `maska·n + grad` je zadržan zbog jednostavnosti, po cijenu dvostruke memorije (red veličine O(n·2ⁿ) ostaje isti).
 
 **Polinomski algoritmi.** Eksponent je nagib u log-log prikazu, bez veličina ispod n = 50. Uz vrijeme je naveden i eksponent broja osnovnih operacija: to je brojač `work` iz `steps()` (šta se broji piše u odjeljku „Šta broji `work`”), prosjek preko istih 10 instanci. Broj operacija ne zavisi od računara, pa pokazuje koliko izmjereni rast duguje algoritmu, a koliko računaru.
 

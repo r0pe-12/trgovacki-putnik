@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import {
-  decadeTicks, exponentOf, formatTime, linearScale, linePath, logScale, niceCeil, ratioRange,
+  decadeTicks, exponentOf, formatTime, linearScale, linePath, logScale, niceCeil, RATIO_ROWS, ratioRange,
   seriesFor, spreadLabels,
 } from "../js/sections/chart-math.js";
 
@@ -46,15 +46,20 @@ test("linePath_joins_points", () => {
   assert.equal(linePath([]), "");
 });
 
-test("ratioRange_spans_all_ratio_rows", () => {
+test("ratioRange_spans_the_last_four_ratio_rows", () => {
+  // Redovi namjerno nisu po redu: uzimaju se četiri najveće veličine, kao u README-u.
   const growth = [
-    { algo: "a", kind: "ratio", value: 2.1 },
-    { algo: "a", kind: "ratio", value: 2.4 },
-    { algo: "a", kind: "ratio", value: 2.2 },
+    { algo: "a", kind: "ratio", value: 2.2, n_from: 12, n_to: 13 },
+    { algo: "a", kind: "ratio", value: 8.8, n_from: 8, n_to: 9 },
+    { algo: "a", kind: "ratio", value: 2.1, n_from: 10, n_to: 11 },
+    { algo: "a", kind: "ratio", value: 2.4, n_from: 9, n_to: 10 },
+    { algo: "a", kind: "ratio", value: 2.3, n_from: 11, n_to: 12 },
     { algo: "a", kind: "exponent", value: 9 },
-    { algo: "b", kind: "ratio", value: 7 },
+    { algo: "b", kind: "ratio", value: 7, n_from: 4, n_to: 5 },
   ];
-  assert.deepEqual(ratioRange(growth, "a"), { min: 2.1, max: 2.4 });
+  assert.equal(RATIO_ROWS, 4);
+  assert.deepEqual(ratioRange(growth, "a"), { min: 2.1, max: 2.4, nFrom: 9, nTo: 12 });
+  assert.deepEqual(ratioRange(growth, "b"), { min: 7, max: 7, nFrom: 4, nTo: 4 });
   assert.equal(ratioRange(growth, "c"), null);
 });
 

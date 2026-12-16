@@ -3,7 +3,7 @@
 import { formatInt, formatNum } from "../format.js";
 import { GROUPS, groupMark } from "../groups.js";
 import {
-  decadeTicks, exponentOf, formatTime, linePath, linearScale, logScale, niceCeil, ratioRange,
+  decadeTicks, exponentOf, formatTime, linePath, linearScale, logScale, niceCeil, RATIO_ROWS, ratioRange,
   seriesFor, spreadLabels,
 } from "./chart-math.js";
 
@@ -279,7 +279,7 @@ function growthTables(bench, algos, focus) {
   const heldKarp = last(bench.memory, "held_karp");
   const bnb = last(bench.time, "branch_and_bound");
   if (brute && heldKarp) {
-    let text = `Grubu silu zaustavlja vrijeme (n = ${brute.n} traje ${formatTime(brute.median_s)}), a Held-Karp memorija (n = ${heldKarp.n} traži ${formatMemory(heldKarp.peak_mb)}).`;
+    let text = `Odnos je raspon na ${RATIO_ROWS} najveće izmjerene veličine. Grubu silu zaustavlja vrijeme (n = ${brute.n} traje ${formatTime(brute.median_s)}), a Held-Karp memorija (n = ${heldKarp.n} traži ${formatMemory(heldKarp.peak_mb)}).`;
     if (bnb) text += ` Grananje i ograničavanje staje na n = ${bnb.n}, jer bi sljedeća veličina prešla ${LIMIT_S} sekundi.`;
     box.append(h("p", "chart-note", text));
   }

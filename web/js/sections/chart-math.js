@@ -46,11 +46,19 @@ export function seriesFor(rows, algo, xKey, yKey) {
     .sort((p, q) => p[0] - q[0]);
 }
 
-// Raspon izmjerenih odnosa t(n+1)/t(n); null kad algoritam nema takav red.
+// Koliko se posljednjih odnosa uzima; ista definicija je u README-u („Rezultati mjerenja”).
+export const RATIO_ROWS = 4;
+
+// Raspon izmjerenih odnosa t(n+1)/t(n) na najvećim veličinama (posljednjih RATIO_ROWS
+// redova); nFrom i nTo su prvo i posljednje n. null kad algoritam nema takav red.
 export function ratioRange(growth, algo) {
-  const values = growth.filter((g) => g.algo === algo && g.kind === "ratio").map((g) => g.value);
-  if (values.length === 0) return null;
-  return { min: Math.min(...values), max: Math.max(...values) };
+  const rows = growth
+    .filter((g) => g.algo === algo && g.kind === "ratio")
+    .sort((a, b) => a.n_from - b.n_from)
+    .slice(-RATIO_ROWS);
+  if (rows.length === 0) return null;
+  const values = rows.map((g) => g.value);
+  return { min: Math.min(...values), max: Math.max(...values), nFrom: rows[0].n_from, nTo: rows.at(-1).n_from };
 }
 
 export function exponentOf(growth, algo) {
