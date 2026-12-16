@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="sr-Latn-ME">
+<head>
+<meta charset="utf-8">
+<title>Motor (razvojna stranica)</title>
+</head>
+<body>
+<h1>Motor</h1>
+<p>Stanje: <b id="state">loading</b> <button id="retry" type="button">Pokušaj ponovo</button></p>
+<pre id="info"></pre>
+<form id="form">
+  <label>algoritam <select id="algo"></select></label>
+  <label>n <input id="n" type="number" value="100" min="0" max="1000"></label>
+  <label>sjeme <input id="seed" type="number" value="1"></label>
+  <label>detail <select id="detail"><option>full</option><option>summary</option></select></label>
+  <label>parametri (JSON) <input id="params" value="{}"></label>
+  <button type="submit">koraci</button>
+  <button id="solve" type="button">solve</button>
+</form>
+<pre id="out"></pre>
+<script type="module">
+import { createEngine } from "../js/engine/bridge.js";
+
+const $ = (id) => document.getElementById(id);
+const engine = createEngine({ workerUrl: new URL("../js/engine/worker.js", import.meta.url) });
+window.engine = engine;
+
+function showState() {
+  $("state").textContent = engine.state;
+  $("info").textContent =
+    engine.state === "ready" ? JSON.stringify(engine.info, null, 2) : (engine.error ?? "");
+}
+engine.onState(showState);
+engine.ready().then(showState, showState);
+$("retry").addEventListener("click", () => {
+  engine.retry();
+  engine.ready().then(showState, showState);
+});
+
+const registry = await (await fetch("../data/registry.json")).json();
+for (const { name } of registry.algorithms) $("algo").add(new Option(name, name));
+$("algo").value = "two_opt";
+
+const print = (value) => {
+  $("out").textContent = typeof value === "string" ? value : JSON.stringify(value, null, 2);
+};
+const short = (step) => {
+  const text = JSON.stringify(step);
+  return text.length > 400 ? `${text.slice(0, 400)}… (${text.length} znakova)` : text;
+};
+const input = () => ({
+  algo: $("algo").value,
+  n: Number($("n").value),
+  seed: Number($("seed").value),
+  detail: $("detail").value,
+  params: JSON.parse($("params").value || "{}"),
+});
+
+$("form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  print("radi…");
+  try {
+    const { algo, n, seed, detail, params } = input();
+    const points = await engine.randomPoints(n, seed);
+    const t0 = performance.now();
+    const run = await engine.startRun({ algo, points, detail, params });
+    let batches = 0;
+    let steps = 0;
+    let multiStepMax = 0; // najduži paket sa više od jednog koraka
+    let longest = 0;
+    let first = null;
+    let last = null;
+    for (;;) {
+      const batch = await run.next();
+      batches += 1;
+      steps += batch.steps.length;
+      const size = JSON.stringify(batch).length;
+      longest = Math.max(longest, size);
+      if (batch.steps.length > 1) multiStepMax = Math.max(multiStepMax, size);
+      first ??= batch.steps[0];
+      last = batch.steps.at(-1) ?? last;
+      if (batch.done) break;
+    }
+    const drainMs = performance.now() - t0;
+    const total = await run.total;
+    print(
+      [
+        `paketa: ${batches}`,
+        `koraka: ${steps}`,
+        `najduži paket (znakova): ${longest}`,
+        `najduži paket sa više koraka (znakova): ${multiStepMax}`,
+        `povlačenje: ${drainMs.toFixed(1)} ms`,
+        `prvi korak: ${short(first)}`,
+        `posljednji korak: ${short(last)}`,
+        `total: ${JSON.stringify(total)}`,
+        `total.steps === koraka: ${total.steps === steps}`,
+      ].join("\n"),
+    );
+  } catch (error) {
+    print(`greška (${error.kind ?? error.name}): ${error.message}`);
+  }
+});
+
+$("solve").addEventListener("click", async () => {
+  print("radi…");
+  try {
+    const { algo, n, seed, params } = input();
+    const points = await engine.randomPoints(n, seed);
+    print(await engine.solve({ algo, points, params }));
+  } catch (error) {
+    print(`greška (${error.kind ?? error.name}): ${error.message}`);
+  }
+});
+</script>
+</body>
+</html>
