@@ -32,8 +32,8 @@ export default {
   name: "ant_colony",
   pace: { improve: 1, iteration: 1, done: 1 },
   legend: [
-    { style: "accent", label: "Tragovi feromona (deblji je jači)" },
-    { style: "accent-thick", label: "Najbolja ruta do sada" },
+    { style: "faint", label: "Tragovi feromona (deblji je jači)" },
+    { style: "accent", label: "Najbolja ruta do sada" },
   ],
 
   init(ctx) {
