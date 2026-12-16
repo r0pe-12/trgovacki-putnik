@@ -129,9 +129,9 @@ def solve(
     seed: int = 0,
     ants: int | None = None,
     iterations: int = 100,
-    rho: float = 0.3,
+    rho: float = 0.5,
     pheromone_weight: float = 1.0,
-    distance_weight: float = 5.0,
+    distance_weight: float = 3.0,
 ) -> Tour:
     """Najbolja ruta koju je našao neki mrav; bez iteracija, ruta najbližeg susjeda."""
     check_params(ants, iterations, rho, pheromone_weight, distance_weight)

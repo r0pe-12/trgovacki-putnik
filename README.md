@@ -120,15 +120,17 @@ Vrijednosti su zadate u odnosu na instancu, pa znače isto na platnu i na mapi. 
 | `ant_colony` | `seed` | 0 | sjeme generatora slučajnih brojeva | |
 | | `ants` | min(n, 20) | broj mrava po iteraciji | Dorigo i Stützle preporučuju n; ograničeno na 20 zbog brzine u browseru |
 | | `iterations` | 100 | broj iteracija | izabrano |
-| | `rho` | 0.3 | udio feromona koji isparava po iteraciji | podešavanje (Dorigo i Stützle preporučuju 0,5) |
+| | `rho` | 0.5 | udio feromona koji isparava po iteraciji | literatura; podešavanje nije dalo razliku veću od šuma |
 | | `pheromone_weight` | 1.0 | uticaj feromona na izbor grane | Dorigo i Stützle |
-| | `distance_weight` | 5.0 | uticaj blizine na izbor grane | podešavanje, unutar opsega 2 do 5 koji preporučuju Dorigo i Stützle |
+| | `distance_weight` | 3.0 | uticaj blizine na izbor grane | izabrano; podešavanje nije dalo razliku veću od šuma |
 | | početni feromon | broj mrava / L | L je dužina rute najbližeg susjeda | Dorigo i Stützle |
 | | nanošenje | 1 / dužina rute | svaki mrav nanosi na grane svoje rute | Dorigo i Stützle |
 
 Izvor za koloniju mrava: M. Dorigo, T. Stützle, *Ant Colony Optimization*, MIT Press, 2004, poglavlje 3 (Ant System). Za simulirano kaljenje ne postoje opšte preporučene vrijednosti.
 
-Podešavanje (`benchmarks/tune.py`, rezultati u `benchmarks/tune_results.csv`) radi na nasumičnim instancama sa 30 i 60 gradova čija se sjemena ne koriste u mjerenjima. Bira se kombinacija sa najkraćom prosječnom rutom među onima koje su najviše dvostruko sporije od polazne. Za kaljenje je ostala polazna kombinacija (`cooling` 0.98, `moves_per_temp` 20·n). Za koloniju mrava izabrano je `distance_weight` 5 i `rho` 0.3 umjesto polaznih 3 i 0.5; razlika u prosječnoj dužini je oko 0,07 %, dakle u granicama šuma.
+Podešavanje (`benchmarks/tune.py`, rezultati u `benchmarks/tune_results.csv`) radi na nasumičnim instancama sa 30 i 60 gradova čija se sjemena ne koriste u mjerenjima: 5 instanci po veličini i 3 sjemena algoritma, dakle 30 pokretanja po kombinaciji. Najbolja je kombinacija sa najkraćom prosječnom rutom među onima koje su najviše dvostruko sporije od polazne. Ona se usvaja samo ako je razlika veća od šuma: svako pokretanje se upari sa pokretanjem polazne kombinacije na istoj instanci i sa istim sjemenom, i traži se da prosječno skraćenje bude veće od dvije standardne greške te uparene razlike.
+
+Podešavanje nije dalo razliku veću od šuma ni za jedan algoritam, pa su ostale polazne vrijednosti. Za kaljenje je polazna kombinacija (`cooling` 0.98, `moves_per_temp` 20·n) i najbolja u okviru dozvoljenog vremena. Za koloniju mrava je najkraću prosječnu rutu dala kombinacija `distance_weight` 5 i `rho` 0.3, ali je uparena razlika prema polaznoj (3 i 0.5) svega −0,005 % uz standardnu grešku 0,26 %: bolja je u 12 pokretanja, lošija u 11, ista u 7. Nijedna od osam ostalih kombinacija mreže nije pouzdano bolja od polazne.
 
 Težina grane u koloniji mrava ograničena je odozgo na konačnu vrijednost, pa veliki `distance_weight` uz gradove na istoj poziciji ne izaziva prekoračenje.
 

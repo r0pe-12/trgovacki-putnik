@@ -95,6 +95,21 @@ def test_tune_choose_respects_time_budget() -> None:
     assert tune.choose(results, default) == (("cooling", 0.99),)
 
 
+def test_tune_adopts_only_beyond_noise() -> None:
+    base = [10.0, 20.0, 30.0, 40.0]
+    # Razlike +1 %, −1 %, +1 %, −1 %: prosjek 0, pa nema šta da se usvoji.
+    difference, error = tune.paired_difference(base, [10.1, 19.8, 30.3, 39.6])
+    assert difference == pytest.approx(0.0, abs=1e-9)
+    assert error > 0
+    assert not tune.beyond_noise(difference, error)
+    # Svako pokretanje kraće za oko 5 %: razlika je daleko iznad šuma.
+    difference, error = tune.paired_difference(base, [9.5, 19.1, 28.4, 38.0])
+    assert difference == pytest.approx(-4.958, abs=1e-3)
+    assert tune.beyond_noise(difference, error)
+    # Duža ruta se nikad ne usvaja, ma koliko razlika bila pouzdana.
+    assert not tune.beyond_noise(*tune.paired_difference(base, [10.5, 21.0, 31.5, 42.0]))
+
+
 def test_tune_default_combo_is_in_grid() -> None:
     for name, grid in tune.GRIDS.items():
         combo = tune.default_combo(name)
@@ -128,8 +143,8 @@ def test_tuned_defaults_match_in_solve_and_steps() -> None:
         for key, parameter in solve.items():
             if parameter.default is not inspect.Parameter.empty:
                 assert steps[key].default == parameter.default, (info.name, key)
-    # Vrijednosti koje je izabralo podešavanje (benchmarks/tune.py, tune_results.csv).
+    # Vrijednosti iz speca; podešavanje (benchmarks/tune.py) nije dalo razliku veću od šuma.
     aco = inspect.signature(ALGORITHMS["ant_colony"].solve).parameters
-    assert (aco["distance_weight"].default, aco["rho"].default) == (5.0, 0.3)
+    assert (aco["distance_weight"].default, aco["rho"].default) == (3.0, 0.5)
     sa = inspect.signature(ALGORITHMS["simulated_annealing"].solve).parameters
     assert (sa["cooling"].default, sa["moves_per_temp"].default) == (0.98, None)

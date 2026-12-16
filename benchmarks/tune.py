@@ -3,18 +3,25 @@
     python -m benchmarks.tune
 
 Instance imaju sjemena od 5000 naviše; mjerenja koriste 1000 do 4999, pa se
-parametri ne podešavaju na instancama na kojima se poslije mjeri. Bira se
+parametri ne podešavaju na instancama na kojima se poslije mjeri. Najbolja je
 kombinacija sa najmanjom prosječnom dužinom rute među onima čije je vrijeme
 najviše dvostruko veće od vremena podrazumijevane kombinacije.
+
+Najbolja kombinacija se usvaja samo ako je razlika veća od šuma: svako
+pokretanje (ista instanca, isto sjeme) se upari sa pokretanjem podrazumijevane
+kombinacije, pa se traži da prosječno skraćenje bude veće od NOISE_SIGMAS
+standardnih grešaka te uparene razlike. Inače ostaju podrazumijevane vrijednosti.
 """
 
 import csv
 import inspect
 import itertools
+import math
 import statistics
 import sys
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -26,6 +33,8 @@ SIZES: tuple[int, ...] = (30, 60)
 INSTANCES = 5
 ALGORITHM_SEEDS = 3
 TIME_FACTOR = 2.0
+# Skraćenje se usvaja samo ako je veće od ovoliko standardnih grešaka uparene razlike.
+NOISE_SIGMAS = 2.0
 RESULTS = Path(__file__).parent / "tune_results.csv"
 
 Combo = tuple[tuple[str, Any], ...]
@@ -62,8 +71,8 @@ def default_combo(name: str) -> Combo:
     return tuple(combo)
 
 
-def evaluate(solve: Callable[..., Any], combo: Combo) -> tuple[float, float]:
-    """Prosječna dužina rute i ukupno vrijeme jedne kombinacije."""
+def evaluate(solve: Callable[..., Any], combo: Combo) -> tuple[list[float], float]:
+    """Dužine ruta po pokretanjima (uvijek istim redom) i ukupno vrijeme jedne kombinacije."""
     lengths: list[float] = []
     total = 0.0
     for n in SIZES:
@@ -74,7 +83,7 @@ def evaluate(solve: Callable[..., Any], combo: Combo) -> tuple[float, float]:
                 tour = solve(instance, seed=seed, **to_params(combo, n))
                 total += time.perf_counter() - started
                 lengths.append(tour.length)
-    return statistics.fmean(lengths), total
+    return lengths, total
 
 
 def choose(results: dict[Combo, tuple[float, float]], default: Combo) -> Combo:
@@ -84,34 +93,86 @@ def choose(results: dict[Combo, tuple[float, float]], default: Combo) -> Combo:
     return min(allowed, key=lambda combo: results[combo][0])
 
 
-def tune(name: str) -> tuple[dict[Combo, tuple[float, float]], Combo, Combo]:
-    """Sve kombinacije mreže za jedan algoritam, podrazumijevana i izabrana."""
+def paired_difference(base: Sequence[float], other: Sequence[float]) -> tuple[float, float]:
+    """Prosječna razlika dužina (other prema base) u procentima i njena standardna greška."""
+    diffs = [(b / a - 1.0) * 100.0 for a, b in zip(base, other, strict=True)]
+    error = statistics.stdev(diffs) / math.sqrt(len(diffs)) if len(diffs) > 1 else 0.0
+    return statistics.fmean(diffs), error
+
+
+def beyond_noise(difference: float, error: float) -> bool:
+    """Da li je skraćenje veće od šuma (razlika je negativna kad je ruta kraća)."""
+    return difference < -NOISE_SIGMAS * error
+
+
+@dataclass(frozen=True)
+class Tuning:
+    """Ishod podešavanja jednog algoritma."""
+
+    results: dict[Combo, tuple[float, float]]  # prosječna dužina i ukupno vrijeme
+    differences: dict[Combo, tuple[float, float]]  # uparena razlika prema podrazumijevanoj
+    default: Combo
+    best: Combo  # najkraća prosječna ruta u okviru vremena
+    adopted: Combo  # best ako je razlika veća od šuma, inače default
+
+
+def tune(name: str) -> Tuning:
+    """Sve kombinacije mreže za jedan algoritam, najbolja i usvojena."""
     grid = GRIDS[name]
     default = default_combo(name)
     combos = [tuple(zip(grid, values)) for values in itertools.product(*grid.values())]
     if default not in combos:
         combos.append(default)
     results: dict[Combo, tuple[float, float]] = {}
+    runs: dict[Combo, list[float]] = {}
     for combo in combos:
-        results[combo] = evaluate(ALGORITHMS[name].solve, combo)
-        print(f"{name} {dict(combo)}: {results[combo][0]:.4f}, {results[combo][1]:.1f} s")
+        runs[combo], seconds = evaluate(ALGORITHMS[name].solve, combo)
+        results[combo] = (statistics.fmean(runs[combo]), seconds)
+        print(f"{name} {dict(combo)}: {results[combo][0]:.4f}, {seconds:.1f} s")
         sys.stdout.flush()
-    return results, default, choose(results, default)
+    differences = {combo: paired_difference(runs[default], runs[combo]) for combo in combos}
+    best = choose(results, default)
+    adopted = best if beyond_noise(*differences[best]) else default
+    return Tuning(results, differences, default, best, adopted)
 
 
 def main() -> None:
     rows: list[list[Any]] = []
     for name in GRIDS:
-        results, default, chosen = tune(name)
-        for combo, (length, seconds) in results.items():
+        tuning = tune(name)
+        for combo, (length, seconds) in tuning.results.items():
             label = " ".join(f"{key}={value}" for key, value in combo)
-            mark = "chosen" if combo == chosen else ""
-            mark = (mark + " default").strip() if combo == default else mark
-            rows.append([name, label, f"{length:.6f}", f"{seconds:.3f}", mark])
-        print(f"{name}: podrazumijevano {dict(default)}, izabrano {dict(chosen)}")
+            difference, error = tuning.differences[combo]
+            marks = [
+                mark
+                for mark, marked in (
+                    ("default", tuning.default),
+                    ("best", tuning.best),
+                    ("adopted", tuning.adopted),
+                )
+                if combo == marked
+            ]
+            rows.append(
+                [
+                    name,
+                    label,
+                    f"{length:.6f}",
+                    f"{seconds:.3f}",
+                    f"{difference:.3f}",
+                    f"{error:.3f}",
+                    " ".join(marks),
+                ]
+            )
+        difference, error = tuning.differences[tuning.best]
+        print(
+            f"{name}: podrazumijevano {dict(tuning.default)}, najbolje {dict(tuning.best)} "
+            f"(razlika {difference:.3f} % ± {error:.3f} %), usvojeno {dict(tuning.adopted)}"
+        )
     with RESULTS.open("w", encoding="utf-8", newline="") as handle:
         writer = csv.writer(handle)
-        writer.writerow(["algo", "params", "mean_length", "time_s", "mark"])
+        writer.writerow(
+            ["algo", "params", "mean_length", "time_s", "diff_pct", "diff_se_pct", "mark"]
+        )
         writer.writerows(rows)
 
 
