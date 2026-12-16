@@ -44,43 +44,67 @@ export function createMotion({ gsap = null, reduced = false } = {}) {
       };
     },
 
-    // Broj se odvrti od prethodne do nove vrijednosti.
-    roll(el, value, { format = String, duration = 300 } = {}) {
+    // Broj se odvrti od prikazane do nove vrijednosti. `from` zadaje početak kad
+    // element još nema broj; trajanje 0 upisuje odmah.
+    roll(el, value, { format = String, duration = 300, from = null } = {}) {
       const prev = rolls.get(el);
       prev?.anim?.cancel();
-      const from = prev?.value;
-      if (motion.reduced || typeof from !== "number" || !Number.isFinite(value) || from === value) {
+      const start = prev && typeof prev.shown === "number" ? prev.shown : from;
+      const state = { shown: Number.isFinite(value) ? value : null, anim: null };
+      rolls.set(el, state);
+      if (motion.reduced || !motion.gsap || !(duration > 0) || typeof start !== "number" || !Number.isFinite(value) || start === value) {
         el.textContent = format(value);
-        rolls.set(el, { value, anim: null });
         return;
       }
-      const whole = Number.isInteger(from) && Number.isInteger(value);
-      const state = { value, anim: null };
-      rolls.set(el, state);
+      const whole = Number.isInteger(start) && Number.isInteger(value);
+      state.shown = start;
       state.anim = motion.tween(duration, (t) => {
-        const x = from + (value - from) * t;
-        el.textContent = format(t >= 1 ? value : whole ? Math.round(x) : x);
+        const x = start + (value - start) * t;
+        state.shown = t >= 1 ? value : whole ? Math.round(x) : x;
+        el.textContent = format(state.shown);
       });
     },
 
-    // Ulazak bloka kad prvi put uđe u prikaz (CSS klase .reveal i .is-in).
-    reveal(el, { delay = 0 } = {}) {
-      if (motion.reduced || typeof IntersectionObserver === "undefined") return;
-      el.classList.add("reveal");
+    // Element više ne pokazuje broj (crtica, poruka): sljedeće odvrtanje kreće od `from`.
+    unroll(el, text = "") {
+      rolls.get(el)?.anim?.cancel();
+      rolls.delete(el);
+      el.textContent = text;
+    },
+
+    // cb se zove jednom, kad element prvi put uđe u prikaz.
+    onEnter(el, cb, { threshold = 0.2 } = {}) {
+      if (typeof IntersectionObserver === "undefined") return cb();
       const observer = new IntersectionObserver(
         (entries) => {
           if (!entries.some((e) => e.isIntersecting)) return;
           observer.disconnect();
+          cb();
+        },
+        { threshold },
+      );
+      observer.observe(el);
+      return undefined;
+    },
+
+    // Ulazak bloka kad prvi put uđe u prikaz (CSS klase .reveal i .is-in).
+    reveal(el, { delay = 0, distance = 12, duration = 400 } = {}) {
+      if (motion.reduced || typeof IntersectionObserver === "undefined") return;
+      el.classList.add("reveal");
+      if (distance !== 12) el.style.setProperty("--reveal-y", `${distance}px`);
+      if (duration !== 400) el.style.setProperty("--reveal-ms", `${duration}ms`);
+      motion.onEnter(
+        el,
+        () => {
           el.style.transitionDelay = delay ? `${delay}ms` : "";
           el.classList.add("is-in");
         },
         { threshold: 0.08 },
       );
-      observer.observe(el);
     },
 
-    stagger(els, { each = 80 } = {}) {
-      [...els].forEach((el, i) => motion.reveal(el, { delay: i * each }));
+    stagger(els, { each = 80, ...rest } = {}) {
+      [...els].forEach((el, i) => motion.reveal(el, { ...rest, delay: (rest.delay ?? 0) + i * each }));
     },
   };
   return motion;

@@ -48,9 +48,10 @@ export function createStage(canvas, { compact = false } = {}) {
 
   const color = (name) => colors[name] ?? name;
 
-  function pen(style) {
+  // `group` zamjenjuje boju akcenta za jednu liniju (ruta stare grupe pri morfu).
+  function pen(style, group = null) {
     const [name, lineWidth, dash] = STYLES[style] ?? STYLES.route;
-    g.strokeStyle = color(name);
+    g.strokeStyle = (group && name === "accent" && cssVar(`--g-${group}`, canvas)) || color(name);
     g.lineWidth = lineWidth;
     g.setLineDash(dash ?? []);
     g.lineCap = dash ? "butt" : "round";
@@ -143,9 +144,21 @@ export function createStage(canvas, { compact = false } = {}) {
       g.stroke();
     },
 
-    route(order, style, { closed = true } = {}) {
+    // Prozirnost svega što `draw` nacrta (0 do 1); poslije toga se vraća na 1.
+    withAlpha(alpha, draw) {
+      const a = Math.min(1, Math.max(0, Number.isFinite(alpha) ? alpha : 1));
+      if (a <= 0) return;
+      g.globalAlpha = a;
+      try {
+        draw();
+      } finally {
+        g.globalAlpha = 1;
+      }
+    },
+
+    route(order, style, { closed = true, group = null } = {}) {
       const cities = order.filter(valid);
-      pen(style);
+      pen(style, group);
       strokePath(cities.map(screenOf), closed && cities.length > 2);
       // Ruta kroz dva grada je jedna grana.
       if (closed && cities.length === 2) strokePath(cities.map(screenOf), false);
@@ -162,8 +175,8 @@ export function createStage(canvas, { compact = false } = {}) {
       }
       g.stroke();
     },
-    polyline(worldPoints, style, { closed = false } = {}) {
-      pen(style);
+    polyline(worldPoints, style, { closed = false, group = null } = {}) {
+      pen(style, group);
       strokePath(worldPoints.map(([x, y]) => transform.toScreen(x, y)), closed);
     },
     polygon(worldPoints, { fill = null, stroke = null } = {}) {

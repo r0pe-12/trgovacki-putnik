@@ -368,14 +368,14 @@
 /* Ulazak bloka (motion.reveal). */
 .reveal {
   opacity: 0;
-  transform: translateY(12px);
+  transform: translateY(var(--reveal-y, 12px));
 }
 .reveal.is-in {
   opacity: 1;
   transform: none;
   transition:
-    opacity 400ms ease-out,
-    transform 400ms ease-out;
+    opacity var(--reveal-ms, 400ms) ease-out,
+    transform var(--reveal-ms, 400ms) ease-out;
 }
 @media (prefers-reduced-motion: reduce) {
   .reveal,
