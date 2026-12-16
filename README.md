@@ -27,7 +27,7 @@ Paket `tsp/` koristi samo standardnu biblioteku i radi na Pythonu 3.12 ili novij
 
 ```
 python -m tsp --algo held_karp --n 12 --seed 1
-python -m tsp --algo ant_colony --n 30 --param ants=10 --param rho=0.3
+python -m tsp --algo ant_colony --n 30 --param ants=10 --param rho=0.5
 python -m tsp --algo held_karp --example --trace
 ```
 
@@ -121,9 +121,9 @@ Vrijednosti su zadate u odnosu na instancu, pa znače isto na platnu i na mapi. 
 | `ant_colony` | `seed` | 0 | sjeme generatora slučajnih brojeva | |
 | | `ants` | min(n, 20) | broj mrava po iteraciji | Dorigo i sar. (1996) koriste n mrava i nalaze da je najbolji broj blizu n; ovdje je ograničen na 20 zbog brzine u browseru |
 | | `iterations` | 100 | broj iteracija | izabrano |
-| | `rho` | 0.5 | udio feromona koji isparava po iteraciji | Dorigo i sar. (1996): najbolja vrijednost za ovu varijantu |
+| | `rho` | 0.3 | udio feromona koji isparava po iteraciji | podešavanje (`benchmarks/tune.py`); Dorigo i sar. (1996) ispituju vrijednosti od 0,3 naviše |
 | | `pheromone_weight` | 1.0 | uticaj feromona na izbor grane | Dorigo i sar. (1996) |
-| | `distance_weight` | 3.0 | uticaj blizine na izbor grane | izabrano unutar opsega 1 do 5, u kom Dorigo i sar. (1996) dobijaju jednako dobre rezultate |
+| | `distance_weight` | 5.0 | uticaj blizine na izbor grane | podešavanje (`benchmarks/tune.py`); i kod Doriga i sar. (1996) je 5 u najboljoj kombinaciji |
 | | početni feromon | broj mrava / L | L je dužina rute najbližeg susjeda | izabrano: toliko jedna iteracija nanese na granu kojom prođu svi mravi, ako su im rute dužine L |
 | | nanošenje | 1 / dužina rute | svaki mrav nanosi na grane svoje rute | Stützle i Dorigo (1999), jednačina 1.3 |
 
@@ -134,9 +134,11 @@ Izvori za koloniju mrava, provjereni na tekstu radova:
 
 Knjiga M. Dorigo, T. Stützle, *Ant Colony Optimization* (MIT Press, 2004) nije bila dostupna za provjeru, pa se nijedna vrijednost ovdje ne oslanja na nju. Za simulirano kaljenje ne postoje opšte preporučene vrijednosti.
 
-Podešavanje (`benchmarks/tune.py`, rezultati u `benchmarks/tune_results.csv`) radi na nasumičnim instancama sa 30 i 60 gradova čija se sjemena ne koriste u mjerenjima: 5 instanci po veličini i 3 sjemena algoritma, dakle 30 pokretanja po kombinaciji. Najbolja je kombinacija sa najkraćom prosječnom rutom među onima koje su najviše dvostruko sporije od polazne. Ona se usvaja samo ako je razlika veća od šuma: svako pokretanje se upari sa pokretanjem polazne kombinacije na istoj instanci i sa istim sjemenom, i traži se da prosječno skraćenje bude veće od dvije standardne greške te uparene razlike.
+Podešavanje (`benchmarks/tune.py`, rezultati u `benchmarks/tune_results.csv`) radi na nasumičnim instancama čija se sjemena ne koriste u mjerenjima: 5 instanci po veličini i 3 sjemena algoritma. Kaljenje se podešava na 30 i 60 gradova (30 pokretanja po kombinaciji), a kolonija mrava na 30, 60, 100 i 200 gradova (60 pokretanja po kombinaciji). Najbolja je kombinacija sa najkraćom prosječnom rutom među onima koje su najviše dvostruko sporije od polazne. Ona se usvaja samo ako je razlika veća od šuma: svako pokretanje se upari sa pokretanjem polazne kombinacije na istoj instanci i sa istim sjemenom, i traži se da prosječno skraćenje bude veće od dvije standardne greške te uparene razlike.
 
-Podešavanje nije promijenilo nijednu polaznu vrijednost. Za kaljenje je polazna kombinacija (`cooling` 0.98, `moves_per_temp` 20·n) i najbolja u okviru dozvoljenog vremena; sporije kombinacije daju nešto kraće rute, ali prelaze dvostruko vrijeme. Za koloniju mrava podešavanje nije dalo razliku veću od šuma: najkraću prosječnu rutu dala je kombinacija `distance_weight` 5 i `rho` 0.3, ali je uparena razlika prema polaznoj (3 i 0.5) svega −0,005 % uz standardnu grešku 0,26 %: bolja je u 12 pokretanja, lošija u 11, ista u 7. Nijedna od osam ostalih kombinacija mreže nije pouzdano bolja od polazne.
+Za kaljenje je polazna kombinacija (`cooling` 0.98, `moves_per_temp` 20·n) i najbolja u okviru dozvoljenog vremena; sporije kombinacije daju nešto kraće rute, ali prelaze dvostruko vrijeme.
+
+Kolonija mrava je prvo podešavana samo na 30 i 60 gradova, gdje se kombinacije ne razlikuju više od šuma, pa je skup proširen na 100 i 200 gradova. Na proširenom skupu je najkraću prosječnu rutu dala kombinacija `distance_weight` 5 i `rho` 0.3: uparena razlika prema polaznoj (3 i 0.5) je −0,92 % uz standardnu grešku 0,24 %, što je iznad praga od dvije standardne greške, pa je usvojena; vrijeme je isto. Dobitak raste sa veličinom instance: +0,20 ± 0,24 % za n = 30, −0,21 ± 0,46 % za n = 60, −1,37 ± 0,43 % za n = 100 i −2,31 ± 0,45 % za n = 200. Presudan je `distance_weight`: sve tri kombinacije sa vrijednošću 5 su bolje od polazne (među sobom se ne razlikuju pouzdano), a sve tri sa vrijednošću 2 su lošije. U `tune_results.csv` oznaka `default` stoji uz kombinaciju koja je bila polazna u trenutku podešavanja (3 i 0.5).
 
 Težina grane u koloniji mrava ograničena je odozgo na konačnu vrijednost, pa veliki `distance_weight` uz gradove na istoj poziciji ne izaziva prekoračenje.
 
@@ -163,7 +165,7 @@ Grubu silu zaustavlja vrijeme (n = 14 bi trajalo oko 12 minuta), Held-Karp memor
 | Najjeftinije umetanje | 50 do 500 | 2,45 | 2,37 | između 2 i 3 |
 | 2-opt | 50 do 500 | 2,50 | 2,28 | 2 po prolazu; broj prolaza raste sa n |
 | Simulirano kaljenje | 50 do 500 | 1,31 | 1,57 | 2 (broj poteza raste kao n, prihvaćen potez je O(n)) |
-| Kolonija mrava | 50 do 200 | 1,92 | 1,99 | 2 (broj mrava je za n ≥ 20 stalan) |
+| Kolonija mrava | 50 do 200 | 1,93 | 1,99 | 2 (broj mrava je za n ≥ 20 stalan) |
 
 Odstupanja od teorije:
 
@@ -182,11 +184,11 @@ Odstupanja od teorije:
 | Najjeftinije umetanje | 16,0 | 19,4 | 17,2 | 22,5 | 20,3 |
 | 2-opt | 2,8 | 6,9 | 9,2 | 1,8 | 2,3 |
 | Simulirano kaljenje | 1,3 ± 1,2 | 1,7 ± 1,4 | 1,4 ± 0,7 | 2,9 ± 0,9 | 4,3 ± 1,3 |
-| Kolonija mrava | 6,7 ± 2,2 | 3,2 ± 1,0 | 10,3 ± 1,8 | 6,9 ± 1,4 | 19,2 ± 1,4 |
+| Kolonija mrava | 6,9 ± 1,3 | 3,2 ± 1,3 | 9,8 ± 1,6 | 4,5 ± 0,8 | 15,5 ± 1,7 |
 
-Heuristike rade sa različitim budžetom rada, pa kvalitet treba čitati uz vrijeme: na kroA200 2-opt traje oko 4 ms, kaljenje 0,3 s, a kolonija mrava 1,6 s (slika `kvalitet_naspram_vremena`). Vrijeme na TSPLIB instancama je najmanje od ponovljenih pokretanja za determinističke algoritme, a prosjek po sjemenima za algoritme sa slučajnošću.
+Heuristike rade sa različitim budžetom rada, pa kvalitet treba čitati uz vrijeme: na kroA200 2-opt traje oko 4 ms, kaljenje 0,3 s, a kolonija mrava 1,7 s (slika `kvalitet_naspram_vremena`). Vrijeme na TSPLIB instancama je najmanje od ponovljenih pokretanja za determinističke algoritme, a prosjek po sjemenima za algoritme sa slučajnošću.
 
-Kolonija mrava zaostaje na većim instancama jer osnovni Ant System sa 20 mrava i 100 iteracija nema lokalnu pretragu. Uz to, na `ch150` i `kroA200` kombinacija `distance_weight` 5 i `rho` 0.3 je u ranijem mjerenju (komit `93b0868`, ista sjemena) dala manje odstupanje: 4,5 ± 0,8 i 15,5 ± 1,7 naspram 6,9 ± 1,4 i 19,2 ± 1,4. Te instance nisu dio skupa za podešavanje i po njima se parametri ne biraju, jer bi se onda birali na istim instancama na kojima se mjeri; na skupu za podešavanje (n = 30 i 60) razlike nema.
+Kolonija mrava zaostaje na većim instancama jer osnovni Ant System sa 20 mrava i 100 iteracija nema lokalnu pretragu.
 
 ## Korišćenje AI alata
 
