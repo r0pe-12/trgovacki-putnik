@@ -1,6 +1,6 @@
 """Podešavanje parametara simuliranog kaljenja i kolonije mrava.
 
-    python -m benchmarks.tune
+    python -m benchmarks.tune [--only ALGORITAM]
 
 Instance imaju sjemena od 5000 naviše; mjerenja koriste 1000 do 4999, pa se
 parametri ne podešavaju na instancama na kojima se poslije mjeri. Najbolja je
@@ -11,8 +11,13 @@ Najbolja kombinacija se usvaja samo ako je razlika veća od šuma: svako
 pokretanje (ista instanca, isto sjeme) se upari sa pokretanjem podrazumijevane
 kombinacije, pa se traži da prosječno skraćenje bude veće od NOISE_SIGMAS
 standardnih grešaka te uparene razlike. Inače ostaju podrazumijevane vrijednosti.
+
+Kolonija mrava se podešava i na većim instancama (do 200 gradova), jer se razlika
+između kombinacija na malim instancama ne vidi. Uz --only se računa samo jedan
+algoritam, a redovi ostalih u tune_results.csv ostaju kakvi su bili.
 """
 
+import argparse
 import csv
 import inspect
 import itertools
@@ -29,7 +34,10 @@ from tsp.core import random_instance
 from tsp.registry import ALGORITHMS
 
 TUNE_SEED_BASE = 5000
-SIZES: tuple[int, ...] = (30, 60)
+SIZES: dict[str, tuple[int, ...]] = {
+    "simulated_annealing": (30, 60),
+    "ant_colony": (30, 60, 100, 200),
+}
 INSTANCES = 5
 ALGORITHM_SEEDS = 3
 TIME_FACTOR = 2.0
@@ -71,11 +79,13 @@ def default_combo(name: str) -> Combo:
     return tuple(combo)
 
 
-def evaluate(solve: Callable[..., Any], combo: Combo) -> tuple[list[float], float]:
+def evaluate(
+    solve: Callable[..., Any], combo: Combo, sizes: Sequence[int]
+) -> tuple[list[float], float]:
     """Dužine ruta po pokretanjima (uvijek istim redom) i ukupno vrijeme jedne kombinacije."""
     lengths: list[float] = []
     total = 0.0
-    for n in SIZES:
+    for n in sizes:
         for index in range(INSTANCES):
             instance = random_instance(n, TUNE_SEED_BASE + index)
             for seed in range(ALGORITHM_SEEDS):
@@ -100,6 +110,19 @@ def paired_difference(base: Sequence[float], other: Sequence[float]) -> tuple[fl
     return statistics.fmean(diffs), error
 
 
+def differences_by_size(
+    base: Sequence[float], other: Sequence[float], sizes: Sequence[int]
+) -> dict[int, tuple[float, float]]:
+    """Uparena razlika posebno za svaku veličinu; pokretanja idu redom kao u evaluate()."""
+    per_size = len(base) // len(sizes)
+    return {
+        n: paired_difference(
+            base[i * per_size : (i + 1) * per_size], other[i * per_size : (i + 1) * per_size]
+        )
+        for i, n in enumerate(sizes)
+    }
+
+
 def beyond_noise(difference: float, error: float) -> bool:
     """Da li je skraćenje veće od šuma (razlika je negativna kad je ruta kraća)."""
     return difference < -NOISE_SIGMAS * error
@@ -111,6 +134,7 @@ class Tuning:
 
     results: dict[Combo, tuple[float, float]]  # prosječna dužina i ukupno vrijeme
     differences: dict[Combo, tuple[float, float]]  # uparena razlika prema podrazumijevanoj
+    by_size: dict[Combo, dict[int, tuple[float, float]]]  # ista razlika po veličini
     default: Combo
     best: Combo  # najkraća prosječna ruta u okviru vremena
     adopted: Combo  # best ako je razlika veća od šuma, inače default
@@ -119,6 +143,7 @@ class Tuning:
 def tune(name: str) -> Tuning:
     """Sve kombinacije mreže za jedan algoritam, najbolja i usvojena."""
     grid = GRIDS[name]
+    sizes = SIZES[name]
     default = default_combo(name)
     combos = [tuple(zip(grid, values)) for values in itertools.product(*grid.values())]
     if default not in combos:
@@ -126,19 +151,36 @@ def tune(name: str) -> Tuning:
     results: dict[Combo, tuple[float, float]] = {}
     runs: dict[Combo, list[float]] = {}
     for combo in combos:
-        runs[combo], seconds = evaluate(ALGORITHMS[name].solve, combo)
+        runs[combo], seconds = evaluate(ALGORITHMS[name].solve, combo, sizes)
         results[combo] = (statistics.fmean(runs[combo]), seconds)
         print(f"{name} {dict(combo)}: {results[combo][0]:.4f}, {seconds:.1f} s")
         sys.stdout.flush()
     differences = {combo: paired_difference(runs[default], runs[combo]) for combo in combos}
+    by_size = {combo: differences_by_size(runs[default], runs[combo], sizes) for combo in combos}
     best = choose(results, default)
     adopted = best if beyond_noise(*differences[best]) else default
-    return Tuning(results, differences, default, best, adopted)
+    return Tuning(results, differences, by_size, default, best, adopted)
+
+
+HEADER = ["algo", "params", "mean_length", "time_s", "diff_pct", "diff_se_pct", "mark", "diff_by_n"]
+
+
+def kept_rows(names: Sequence[str]) -> list[list[Any]]:
+    """Postojeći redovi algoritama koji se sada ne računaju."""
+    if not RESULTS.exists():
+        return []
+    with RESULTS.open(encoding="utf-8", newline="") as handle:
+        rows = list(csv.reader(handle))[1:]
+    return [row + [""] * (len(HEADER) - len(row)) for row in rows if row[0] not in names]
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--only", choices=sorted(GRIDS), help="podesi samo ovaj algoritam")
+    only = parser.parse_args().only
+    names = [only] if only else list(GRIDS)
     rows: list[list[Any]] = []
-    for name in GRIDS:
+    for name in names:
         tuning = tune(name)
         for combo, (length, seconds) in tuning.results.items():
             label = " ".join(f"{key}={value}" for key, value in combo)
@@ -161,6 +203,7 @@ def main() -> None:
                     f"{difference:.3f}",
                     f"{error:.3f}",
                     " ".join(marks),
+                    " ".join(f"{n}:{d:.3f}±{e:.3f}" for n, (d, e) in tuning.by_size[combo].items()),
                 ]
             )
         difference, error = tuning.differences[tuning.best]
@@ -168,11 +211,15 @@ def main() -> None:
             f"{name}: podrazumijevano {dict(tuning.default)}, najbolje {dict(tuning.best)} "
             f"(razlika {difference:.3f} % ± {error:.3f} %), usvojeno {dict(tuning.adopted)}"
         )
+        for n, (difference, error) in tuning.by_size[tuning.best].items():
+            print(f"  n = {n}: {difference:.3f} % ± {error:.3f} %")
+    kept = kept_rows(names)
+    rows = [row for row in kept if list(GRIDS).index(row[0]) < list(GRIDS).index(names[0])] + (
+        rows + [row for row in kept if list(GRIDS).index(row[0]) > list(GRIDS).index(names[0])]
+    )
     with RESULTS.open("w", encoding="utf-8", newline="") as handle:
         writer = csv.writer(handle)
-        writer.writerow(
-            ["algo", "params", "mean_length", "time_s", "diff_pct", "diff_se_pct", "mark"]
-        )
+        writer.writerow(HEADER)
         writer.writerows(rows)
 
 
