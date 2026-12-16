@@ -6,11 +6,11 @@ requires-python = ">=3.12"
 dependencies = []
 
 [dependency-groups]
-dev = ["pytest", "ruff", "matplotlib"]
+dev = ["pytest", "ruff", "matplotlib", "fonttools", "brotli"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["."]
+pythonpath = [".", "web/py"]
 markers = ["slow: spori testovi (pokreću se sa -m slow)"]
 addopts = "-m 'not slow'"
 
