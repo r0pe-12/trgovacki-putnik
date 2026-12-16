@@ -1,0 +1,1 @@
+{"algo":"branch_and_bound","points":[[0.2,0.2],[1.2,0.3],[0.6,0.9]],"labels":["0","1","2"],"metric":"euclid","detail":"full","params":{},"steps":[{"type":"done","line":"L12","work":0,"nodes":0,"pruned":0,"order":[0,1,2],"length":2.659741474365801}]}

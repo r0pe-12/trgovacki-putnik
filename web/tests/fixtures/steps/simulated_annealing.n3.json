@@ -1,0 +1,1 @@
+{"algo":"simulated_annealing","points":[[0.2,0.2],[1.2,0.3],[0.6,0.9]],"labels":["0","1","2"],"metric":"euclid","detail":"full","params":{"moves_per_temp":5,"cooling":0.8},"steps":[{"type":"done","line":"L12","work":0,"moves":0,"accepted":0,"order":[0,1,2],"length":2.659741474365801}]}

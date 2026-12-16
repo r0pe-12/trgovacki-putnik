@@ -117,3 +117,14 @@ def test_readme_table_is_current():
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_fixtures_are_current():
+    result = subprocess.run(
+        [sys.executable, str(ROOT / "tools" / "export_fixtures.py"), "--check"],
+        capture_output=True,
+        text=True,
+        cwd=ROOT,
+        check=False,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
