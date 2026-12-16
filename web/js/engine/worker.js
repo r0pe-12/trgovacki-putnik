@@ -21,11 +21,24 @@ async function fetchText(url) {
   return response.text();
 }
 
+// Fajlovi koje loadPyodide sam dohvata. Kad neki nedostaje, loadPyodide ne
+// odbija obećanje nego ostane da visi, pa se postojanje provjerava unaprijed.
+const PYODIDE_FILES = ["pyodide.asm.mjs", "pyodide.asm.wasm", "python_stdlib.zip", "pyodide-lock.json"];
+
+async function checkPyodideFiles(base) {
+  await Promise.all(
+    PYODIDE_FILES.map(async (name) => {
+      const response = await fetch(new URL(name, base), { method: "HEAD" });
+      if (!response.ok) throw new Error(`Fajl ${name} nije učitan (${response.status}).`);
+    }),
+  );
+}
+
 async function init() {
   const t0 = performance.now();
-  const pyodide = await loadPyodide({
-    indexURL: new URL("../../vendor/pyodide/", import.meta.url).href,
-  });
+  const indexURL = new URL("../../vendor/pyodide/", import.meta.url);
+  await checkPyodideFiles(indexURL);
+  const pyodide = await loadPyodide({ indexURL: indexURL.href });
   const t1 = performance.now();
   const names = JSON.parse(await fetchText(new URL("./py-files.json", import.meta.url)));
   const files = [
@@ -124,6 +137,11 @@ self.onmessage = (event) => {
   postMessage({ id: m.id, ok: true, json });
 };
 
-init().catch((error) => {
-  postMessage({ type: "init-error", message: String(error?.message ?? error) });
-});
+function initError(error) {
+  if (!api) postMessage({ type: "init-error", message: String(error?.message ?? error) });
+}
+
+// Greška koju Pyodide pri učitavanju baci mimo svog obećanja.
+self.addEventListener("unhandledrejection", (event) => initError(event.reason));
+
+init().catch(initError);
