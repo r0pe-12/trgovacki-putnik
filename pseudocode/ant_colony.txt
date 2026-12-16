@@ -1,0 +1,9 @@
+L1	L ← dužina rute najbližeg susjeda; feromon(a, b) ← ants / L za svaku granu (a, b)
+L2	ponovi iterations puta:
+L3	    za svakog mrava:
+L4	        kreni iz nasumičnog grada
+L5	        dok ima neposjećenih gradova: pređi u grad v sa vjerovatnoćom srazmjernom feromon(trenutni, v)^pheromone_weight · (1 / d(trenutni, v))^distance_weight
+L6	    ako je najkraća ruta iteracije kraća od najbolje za više od ε: najbolja ← ta ruta
+L7	    feromon(a, b) ← (1 − rho) · feromon(a, b) za svaku granu (a, b)
+L8	    za svakog mrava i svaku granu (a, b) njegove rute: feromon(a, b) ← feromon(a, b) + 1 / dužina rute
+L9	vrati najbolju

@@ -7,13 +7,16 @@ import pytest
 
 from tests.helpers import close, drain, optimal_length, route_length
 from tsp.algorithms import (
+    ant_colony,
     branch_and_bound,
     cheapest_insertion,
     held_karp,
     mst_approx,
+    nearest_neighbor,
     simulated_annealing,
 )
 from tsp.core import Instance, random_instance, tour_length
+from tsp.trace import ant_colony as ant_colony_trace
 from tsp.trace import branch_and_bound as branch_and_bound_trace
 from tsp.trace import cheapest_insertion as cheapest_insertion_trace
 from tsp.trace import mst_approx as mst_approx_trace
@@ -172,3 +175,74 @@ def test_sa_invalid_params(params: dict[str, float]) -> None:
         simulated_annealing.solve(inst, **params)
     with pytest.raises(ValueError):
         simulated_annealing_trace.steps(inst, **params)
+
+
+@pytest.mark.parametrize("iterations", [1, 7, 100])
+def test_aco_iterations(iterations: int) -> None:
+    inst = random_instance(8, 1)
+    steps = drain(ant_colony_trace.steps(inst, iterations=iterations))
+    assert sum(1 for s in steps if s["type"] == "iteration") == iterations
+    assert steps[-1]["iteration"] == iterations
+
+
+def test_aco_zero_iterations_returns_nearest_neighbor() -> None:
+    inst = random_instance(8, 1)
+    expected = nearest_neighbor.solve(inst)
+    assert ant_colony.solve(inst, iterations=0) == expected
+    steps = drain(ant_colony_trace.steps(inst, iterations=0))
+    assert [s["type"] for s in steps] == ["done"]
+    assert tuple(steps[0]["order"]) == expected.order
+
+
+def test_aco_pheromone_shape() -> None:
+    inst = random_instance(9, 2)
+    n = inst.n
+    for step in ant_colony_trace.steps(inst, iterations=10):
+        if step["type"] != "iteration":
+            continue
+        matrix = step["pheromone"]
+        assert len(matrix) == n
+        for i in range(n):
+            assert len(matrix[i]) == n
+            for j in range(n):
+                assert matrix[i][j] > 0
+                assert matrix[i][j] == matrix[j][i]
+        assert close(step["iter_length"], tour_length(inst, step["iter_order"]))
+        assert close(step["best_length"], tour_length(inst, step["best_order"]))
+        assert step["best_length"] <= step["iter_length"] + 1e-9
+
+
+def test_aco_not_worse_than_first_iteration() -> None:
+    for seed in (0, 1, 2):
+        inst = random_instance(12, seed)
+        steps = drain(ant_colony_trace.steps(inst, seed=seed, iterations=30))
+        first = next(s for s in steps if s["type"] == "iteration")
+        assert steps[-1]["length"] <= first["best_length"] + 1e-9
+        improves = [s["length"] for s in steps if s["type"] == "improve"]
+        assert improves == sorted(improves, reverse=True)
+        assert close(improves[-1], steps[-1]["length"])
+
+
+def test_aco_full_evaporation_runs() -> None:
+    inst = random_instance(8, 3)
+    tour = ant_colony.solve(inst, rho=1.0, iterations=20)
+    assert close(tour.length, tour_length(inst, tour.order))
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"rho": 0.0},
+        {"rho": -0.1},
+        {"rho": 1.5},
+        {"rho": math.nan},
+        {"ants": 0},
+        {"iterations": -1},
+    ],
+)
+def test_aco_invalid_params(params: dict[str, float]) -> None:
+    inst = random_instance(6, 1)
+    with pytest.raises(ValueError):
+        ant_colony.solve(inst, **params)
+    with pytest.raises(ValueError):
+        ant_colony_trace.steps(inst, **params)

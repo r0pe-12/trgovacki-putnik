@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from tsp.algorithms import (
+    ant_colony,
     branch_and_bound,
     brute_force,
     cheapest_insertion,
@@ -15,6 +16,7 @@ from tsp.algorithms import (
     two_opt,
 )
 from tsp.core import Tour
+from tsp.trace import ant_colony as ant_colony_trace
 from tsp.trace import branch_and_bound as branch_and_bound_trace
 from tsp.trace import brute_force as brute_force_trace
 from tsp.trace import cheapest_insertion as cheapest_insertion_trace
@@ -117,6 +119,16 @@ _ALL: list[AlgorithmInfo] = [
         group="meta",
         solve=simulated_annealing.solve,
         steps=simulated_annealing_trace.steps,
+        exact=False,
+        randomized=True,
+        cli_max_n=None,
+    ),
+    AlgorithmInfo(
+        name="ant_colony",
+        title="Kolonija mrava",
+        group="meta",
+        solve=ant_colony.solve,
+        steps=ant_colony_trace.steps,
         exact=False,
         randomized=True,
         cli_max_n=None,
