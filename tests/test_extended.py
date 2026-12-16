@@ -148,6 +148,14 @@ def test_sa_move_count() -> None:
         assert close(level, factor * start)
 
 
+def test_sa_single_level_when_end_equals_start() -> None:
+    inst = random_instance(8, 1)
+    steps = drain(
+        simulated_annealing_trace.steps(inst, t0_factor=0.5, t_end_factor=0.5, moves_per_temp=10)
+    )
+    assert steps[-1]["moves"] == 10
+
+
 def test_sa_default_moves_per_temp() -> None:
     inst = random_instance(6, 1)
     done = drain(simulated_annealing_trace.steps(inst, cooling=0.5, t_end_factor=0.1))[-1]
@@ -167,6 +175,9 @@ def test_sa_default_moves_per_temp() -> None:
         {"t0_factor": math.inf},
         {"t_end_factor": 0.0},
         {"t_end_factor": 1.0},
+        # Krajnja temperatura iznad početne: hlađenje ne bi imalo nijedan nivo.
+        {"t0_factor": 0.0005},
+        {"t0_factor": 0.5, "t_end_factor": 0.6},
     ],
 )
 def test_sa_invalid_params(params: dict[str, float]) -> None:

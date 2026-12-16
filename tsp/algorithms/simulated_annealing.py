@@ -24,6 +24,11 @@ def check_params(
         raise ValueError(
             f"t_end_factor mora biti između 0 i 1 (bez granica), a zadato je {t_end_factor}"
         )
+    if t_end_factor > t0_factor:
+        # Krajnja temperatura iznad početne: hlađenje ne bi napravilo nijedan potez.
+        raise ValueError(
+            f"t_end_factor ({t_end_factor}) ne smije biti veći od t0_factor ({t0_factor})"
+        )
 
 
 def level_count(t_start: float, t_end: float, cooling: float) -> int:
