@@ -1,0 +1,1 @@
+"""Zajednička podešavanja testova."""
