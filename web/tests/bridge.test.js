@@ -54,6 +54,7 @@ test("ready_resolves_on_ready_message", async () => {
     pyodide: "314.0.8",
     python: "3.14.2",
     loadMs: READY.loadMs,
+    calibrationMs: null,
   });
   await ctx.engine.ready();
 });
@@ -266,4 +267,23 @@ test("abort_solve_rejects_pending", async () => {
   // Odgovor ugašene niti se ne čita.
   first.emit(READY);
   assert.equal(ctx.engine.state, "loading");
+});
+
+test("ready_hands_the_calibration_to_on_ready_before_listeners", () => {
+  const order = [];
+  const { Ctor, instances } = createFakeWorkerCtor();
+  const engine = createEngine({
+    workerUrl: "worker.js",
+    WorkerCtor: Ctor,
+    onReady: (info) => order.push(["onReady", info.calibrationMs, engine.state]),
+  });
+  engine.onState((state) => order.push(["state", state]));
+  instances[0].emit({ ...READY, calibrationMs: 99 });
+  assert.deepEqual(order, [["onReady", 99, "loading"], ["state", "ready"]]);
+  assert.equal(engine.info.calibrationMs, 99);
+  // Nit bez mjerenja (stariji worker): polje je null, a onReady se i dalje zove.
+  engine.retry();
+  instances[1].emit(READY);
+  assert.equal(engine.info.calibrationMs, null);
+  assert.equal(order.filter(([kind]) => kind === "onReady").length, 2);
 });

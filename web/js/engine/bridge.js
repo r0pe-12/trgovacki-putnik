@@ -15,7 +15,9 @@ export class EngineError extends Error {
 // Najveća veličina jednog paketa koraka (znakova JSON teksta).
 export const MAX_BATCH_BYTES = 262144;
 
-export function createEngine({ workerUrl, WorkerCtor = Worker, solveTimeoutMs = 20000 }) {
+// onReady(info) se zove kad se nit javi spremna, prije nego što sekcije saznaju za
+// to: tu se iz info.calibrationMs postavlja brzina uređaja (limits.js).
+export function createEngine({ workerUrl, WorkerCtor = Worker, solveTimeoutMs = 20000, onReady = null }) {
   let worker = null;
   let state = "loading";
   let info = null;
@@ -70,8 +72,16 @@ export function createEngine({ workerUrl, WorkerCtor = Worker, solveTimeoutMs = 
 
   function handle(message) {
     if (message.type === "ready") {
-      info = { pyodide: message.pyodide, python: message.python, loadMs: message.loadMs };
+      info = {
+        pyodide: message.pyodide, python: message.python, loadMs: message.loadMs,
+        calibrationMs: message.calibrationMs ?? null,
+      };
       error = null;
+      try {
+        onReady?.(info);
+      } catch (reason) {
+        console.error("onReady", reason);
+      }
       setState("ready");
       for (const waiter of readyWaiters.splice(0)) waiter.resolve();
       for (const queued of queue.splice(0)) post(queued);

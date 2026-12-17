@@ -3,9 +3,11 @@
 // Zahtjev:  { id, type, … }
 // Odgovor:  { id, ok: true, json }  (tekst iz Pythona, neizmijenjen)
 //           { id, ok: false, error: { kind: "python" | "protocol", message } }
-// Događaji: { type: "ready", pyodide, python, loadMs: { pyodide, files, import } }
+// Događaji: { type: "ready", pyodide, python, loadMs: { pyodide, files, import, calibration },
+//             calibrationMs }  (prosjek malog Held-Karpa, za brzinu uređaja; null ako nije uspjelo)
 //           { type: "init-error", message }
 //           { type: "total", runId, steps, work }
+import { CALIBRATION } from "../limits.js";
 import { loadPyodide } from "../../vendor/pyodide/pyodide.mjs";
 
 const ROOT = new URL("../../../", import.meta.url); // korijen repozitorija
@@ -54,12 +56,26 @@ async function init() {
   api = pyodide.pyimport("tsp_web");
   const python = pyodide.runPython("import platform; platform.python_version()");
   const t3 = performance.now();
+  const calibrationMs = calibrate();
   postMessage({
     type: "ready",
     pyodide: pyodide.version,
     python,
-    loadMs: { pyodide: t1 - t0, files: t2 - t1, import: t3 - t2 },
+    loadMs: { pyodide: t1 - t0, files: t2 - t1, import: t3 - t2, calibration: performance.now() - t3 },
+    calibrationMs,
   });
+}
+
+// Kratko mjerenje brzine uređaja: isti mali zadatak kao na referentnom računaru
+// (limits.js, CALIBRATION). Na telefonu traje desetinku sekunde.
+function calibrate() {
+  try {
+    const points = api.random_points(CALIBRATION.n, CALIBRATION.seed);
+    const reply = JSON.parse(api.solve(CALIBRATION.algo, points, "euclid", "{}", CALIBRATION.minTotalMs));
+    return Number.isFinite(reply.ms) ? reply.ms : null;
+  } catch {
+    return null; // bez mjerenja važe granice iz tabele
+  }
 }
 
 // Posljednji red izuzetka, bez imena klase.

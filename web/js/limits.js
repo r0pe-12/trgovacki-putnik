@@ -1,6 +1,7 @@
 // Granice broja gradova po algoritmu. Jedino mjesto na stranici gdje stoje.
 //
-// max       najveći n za koji se algoritam pokreće u browseru
+// max       najveći n za koji se algoritam pokreće u browseru (na sporijem uređaju
+//           manje: maxCities)
 // fullUpTo  do kog n se javlja svaki korak ("full"); iznad toga uzorak ("summary")
 // model     kako vrijeme raste sa n, za procjenu iznad granice
 // ref       izmjereno vrijeme solve() na granici: Chrome 159, Apple M5 Pro, 16. 12. 2026.
@@ -34,8 +35,60 @@ export function heldKarpSampledFrom() {
   return n;
 }
 
+// ── Brzina uređaja ───────────────────────────────────────────────────────────
+// Granice u tabeli važe za računar na kom su mjerene i, uz rezervu, za tri puta
+// sporiji. Telefon može biti i sporiji od toga, pa se poslije učitavanja Pythona
+// jednom izmjeri mali Held-Karp (nit motora, worker.js) i uporedi sa istim
+// mjerenjem na referentnom računaru. Količnik je faktor uređaja: njime se množe
+// procjene trajanja, a granica algoritma se spušta dok procjena na granici ne
+// stane u DEVICE_BUDGET_S.
+//
+// refMs: prosjek solve() za random_instance(13, 1), isti Chrome i računar kao u
+// tabeli; izmjereno 17. 12. 2026. (15,7 ms uz Held-Karp 19 za 1,96 s, svedeno na 2,15 s).
+export const CALIBRATION = { algo: "held_karp", n: 13, seed: 1, minTotalMs: 60, refMs: 16.5 };
+export const DEVICE_BUDGET_S = 10;
+const SLOW_FROM = 1.5; // ispod ovoga je razlika u okviru šuma mjerenja
+const MIN_CITIES = 5;
+
+let factor = 1;
+let measured = false;
+
+export function deviceFactor() {
+  return factor;
+}
+
+export function setDeviceFactor(value) {
+  factor = Number.isFinite(value) && value >= SLOW_FROM ? value : 1;
+  return factor;
+}
+
+export function resetDeviceFactor() {
+  factor = 1;
+  measured = false;
+}
+
+// Upisuje izmjereno vrijeme kalibracije (ms) i vraća faktor. Od više mjerenja
+// važi najbrže: sporije je moglo biti ometeno učitavanjem stranice.
+export function noteCalibration(ms) {
+  if (!(Number.isFinite(ms) && ms > 0)) return factor;
+  const next = Math.max(1, ms / CALIBRATION.refMs);
+  if (!measured || next < factor) setDeviceFactor(next);
+  measured = true;
+  return factor;
+}
+
+// Najveći broj gradova za algoritam na ovom uređaju.
+export function maxCities(algo) {
+  const { max, model } = LIMITS[algo];
+  let n = max;
+  while (n > MIN_CITIES && estimateSeconds(algo, n).hi > DEVICE_BUDGET_S) n -= 1;
+  // Kvadratni rast je blag, pa granica ide na okruglu desetinu.
+  if (n < max && model === "quadratic") n = Math.max(MIN_CITIES, Math.floor(n / 10) * 10);
+  return n;
+}
+
 export function canRun(algo, n) {
-  return n <= LIMITS[algo].max;
+  return n <= maxCities(algo);
 }
 
 export function detailFor(algo, n) {
@@ -49,18 +102,18 @@ function factorialRatio(n, m) {
   return n >= m ? ratio : 1 / ratio;
 }
 
-// Procjena trajanja solve() u browseru, u sekundama.
+// Procjena trajanja solve() u browseru na ovom uređaju, u sekundama.
 export function estimateSeconds(algo, n) {
   const { model, ref } = LIMITS[algo];
   if (model === "bnb") {
-    const factor = 3 ** (n - ref.n);
-    return { lo: ref.lo * factor, hi: ref.hi * factor };
+    const growth = 3 ** (n - ref.n) * factor;
+    return { lo: ref.lo * growth, hi: ref.hi * growth };
   }
-  let factor;
-  if (model === "factorial") factor = factorialRatio(n, ref.n);
-  else if (model === "held_karp") factor = (n * n * 2 ** n) / (ref.n * ref.n * 2 ** ref.n);
-  else factor = (n / ref.n) ** 2;
-  const seconds = ref.seconds * factor;
+  let growth;
+  if (model === "factorial") growth = factorialRatio(n, ref.n);
+  else if (model === "held_karp") growth = (n * n * 2 ** n) / (ref.n * ref.n * 2 ** ref.n);
+  else growth = (n / ref.n) ** 2;
+  const seconds = ref.seconds * growth * factor;
   return { lo: seconds, hi: seconds };
 }
 
@@ -69,29 +122,32 @@ const bare = (seconds) => formatDuration(seconds).replace(/^oko /, "");
 
 // Tekst za algoritam koji je isključen jer je gradova više od njegove granice.
 export function exclusionMessage(algo, title, n) {
-  const { max } = LIMITS[algo];
+  const max = maxCities(algo);
   const { lo, hi } = estimateSeconds(algo, n);
+  // Procjena je pomnožena faktorom uređaja, pa se na sporijem uređaju tako i kaže.
+  const slow = factor > 1;
+  const where = slow ? "Na ovom uređaju" : "U browseru";
   let detail;
   if (algo === "brute_force") {
     const routes = routeCount(n);
     detail =
       `Za ${cities(n)} morala bi provjeriti ${formatInt(routes)} ` +
-      `${plural(routes, "rutu", "rute", "ruta")}. U browseru bi to trajalo ${formatDuration(lo)}.`;
+      `${plural(routes, "rutu", "rute", "ruta")}. ${where} bi to trajalo ${formatDuration(lo)}.`;
   } else if (algo === "held_karp") {
     const cells = BigInt(n) * 2n ** BigInt(n);
     detail =
       `Za ${cities(n)} tabela ima ${formatInt(cells)} ${plural(cells, "polje", "polja", "polja")}. ` +
-      `U browseru bi računanje trajalo ${formatDuration(lo)}.`;
+      `${where} bi računanje trajalo ${formatDuration(lo)}.`;
   } else if (algo === "branch_and_bound") {
     detail =
-      `Vrijeme jako zavisi od rasporeda gradova: za ${cities(n)} između ${bare(lo)} i ${bare(hi)}.`;
+      `Vrijeme jako zavisi od rasporeda gradova: za ${cities(n)}${slow ? " na ovom uređaju" : ""} između ${bare(lo)} i ${bare(hi)}.`;
   } else {
     detail =
-      `Za ${cities(n)} računanje bi trajalo ${formatDuration(lo)}, ` +
+      `Za ${cities(n)} računanje bi${slow ? " na ovom uređaju" : ""} trajalo ${formatDuration(lo)}, ` +
       "a prikaz koraka ne bi bio čitljiv.";
   }
   return {
-    title: `Granica: ${title}, najviše ${cities(max)}.`,
+    title: `${max < LIMITS[algo].max ? "Granica na ovom uređaju" : "Granica"}: ${title}, najviše ${cities(max)}.`,
     detail,
     hint: `Smanji broj gradova na ${max} da ga uključiš.`,
   };

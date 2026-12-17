@@ -97,3 +97,86 @@ test("held_karp_states_are_sampled_from_the_size_that_exceeds_the_step_budget", 
   assert.ok(states(from - 1) <= STEP_BUDGET.minor);
   assert.ok(states(from) > STEP_BUDGET.minor);
 });
+
+// ── Brzina uređaja ───────────────────────────────────────────────────────────
+import {
+  CALIBRATION, DEVICE_BUDGET_S, deviceFactor, maxCities, noteCalibration, resetDeviceFactor, setDeviceFactor,
+} from "../js/limits.js";
+
+test("device_factor_one_keeps_the_measured_limits", () => {
+  resetDeviceFactor();
+  assert.equal(deviceFactor(), 1);
+  for (const [algo, [max]] of Object.entries(TABLE)) assert.equal(maxCities(algo), max, algo);
+  // Rezerva iz pravila zaključavanja: do tri puta sporiji uređaj ne mijenja ništa.
+  setDeviceFactor(3);
+  for (const [algo, [max]] of Object.entries(TABLE)) assert.equal(maxCities(algo), max, algo);
+  resetDeviceFactor();
+});
+
+test("slow_device_lowers_limits_until_the_estimate_fits_the_budget", () => {
+  setDeviceFactor(6);
+  assert.equal(maxCities("brute_force"), 11); // 0,72 s × 6 = 4,3 s
+  assert.equal(maxCities("held_karp"), 18); // 19 bi trajao 12,9 s
+  assert.equal(maxCities("branch_and_bound"), 13); // najgori raspored na 14: 11,3 s
+  assert.equal(maxCities("two_opt"), 200);
+  setDeviceFactor(15);
+  assert.equal(maxCities("brute_force"), 10);
+  assert.equal(maxCities("held_karp"), 17);
+  assert.equal(maxCities("branch_and_bound"), 13);
+  assert.equal(maxCities("ant_colony"), 60);
+  // Kvadratni modeli se spuštaju na okruglu desetinu.
+  assert.equal(maxCities("simulated_annealing"), 190);
+  for (const algo of Object.keys(TABLE)) {
+    const n = maxCities(algo);
+    assert.ok(estimateSeconds(algo, n).hi <= DEVICE_BUDGET_S, algo);
+    assert.ok(n === LIMITS[algo].max || estimateSeconds(algo, n + 1).hi > DEVICE_BUDGET_S || LIMITS[algo].model === "quadratic", algo);
+  }
+  // Ni najsporiji uređaj ne ostaje bez algoritma.
+  setDeviceFactor(1e6);
+  for (const algo of Object.keys(TABLE)) assert.ok(maxCities(algo) >= 5, algo);
+  resetDeviceFactor();
+});
+
+test("can_run_and_estimates_follow_the_device", () => {
+  setDeviceFactor(6);
+  assert.equal(canRun("held_karp", 18), true);
+  assert.equal(canRun("held_karp", 19), false);
+  assert.equal(estimateSeconds("held_karp", 19).lo, LIMITS.held_karp.ref.seconds * 6);
+  const { ref } = LIMITS.branch_and_bound;
+  assert.deepEqual(estimateSeconds("branch_and_bound", 14), { lo: ref.lo * 6, hi: ref.hi * 6 });
+  resetDeviceFactor();
+  assert.equal(canRun("held_karp", 19), true);
+});
+
+test("exclusion_message_names_the_device_limit", () => {
+  setDeviceFactor(6);
+  const message = exclusionMessage("held_karp", "Held-Karp", 19);
+  assert.equal(message.title, "Granica na ovom uređaju: Held-Karp, najviše 18 gradova.");
+  assert.equal(message.hint, "Smanji broj gradova na 18 da ga uključiš.");
+  assert.match(message.detail, /Na ovom uređaju bi računanje trajalo oko 13 sekundi\.$/);
+  // Algoritam čija granica nije spuštena zadržava staru poruku, ali procjena važi za ovaj uređaj.
+  const brute = exclusionMessage("brute_force", "Gruba sila", 12);
+  assert.equal(brute.title, "Granica: Gruba sila, najviše 11 gradova.");
+  assert.match(brute.detail, /Na ovom uređaju bi to trajalo oko 52 sekunde\.$/);
+  resetDeviceFactor();
+  assert.equal(exclusionMessage("held_karp", "Held-Karp", 20).title, "Granica: Held-Karp, najviše 19 gradova.");
+  assert.ok(exclusionMessage("held_karp", "Held-Karp", 20).detail.includes("U browseru bi računanje trajalo"));
+});
+
+test("calibration_turns_a_measured_time_into_the_factor", () => {
+  resetDeviceFactor();
+  assert.equal(CALIBRATION.algo, "held_karp");
+  assert.ok(CALIBRATION.n <= 13 && CALIBRATION.refMs > 0);
+  // Brži uređaj ne podiže granice iznad izmjerenih.
+  assert.equal(noteCalibration(CALIBRATION.refMs / 2), 1);
+  resetDeviceFactor();
+  assert.equal(noteCalibration(CALIBRATION.refMs * 6), 6);
+  // Kasnije mjerenje (motor se ponovo učitao) važi samo ako je brže: prvo je moglo biti ometeno.
+  assert.equal(noteCalibration(CALIBRATION.refMs * 9), 6);
+  assert.equal(noteCalibration(CALIBRATION.refMs * 4), 4);
+  // Neispravno mjerenje se ne računa.
+  assert.equal(noteCalibration(Number.NaN), 4);
+  assert.equal(noteCalibration(0), 4);
+  assert.equal(noteCalibration(undefined), 4);
+  resetDeviceFactor();
+});
