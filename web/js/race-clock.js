@@ -56,3 +56,23 @@ export function needleJump(fromLog, maxExp, t) {
   const from = Math.min(fromLog, maxExp);
   return from + (maxExp - from) * Math.min(1, Math.max(0, t));
 }
+
+// Na uskoj skali natpis ima svaka druga dekada, računato od posljednje (kraj skale
+// je uvijek označen); crtica ostaje na svakoj.
+export function tickLabelled(exp, maxExp, sparse) {
+  return !sparse || (maxExp - exp) % 2 === 0;
+}
+
+// Indeks vrijednosti najbliže x (oznaka na skali najbliža dodiru); −1 bez vrijednosti.
+export function nearestIndex(values, x) {
+  let best = -1;
+  let bestDistance = Infinity;
+  values.forEach((value, i) => {
+    const distance = Math.abs(value - x);
+    if (distance < bestDistance) {
+      best = i;
+      bestDistance = distance;
+    }
+  });
+  return best;
+}

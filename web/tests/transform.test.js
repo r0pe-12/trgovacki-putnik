@@ -71,3 +71,17 @@ test("fit_view_contains_the_school_example", () => {
   }
   close((view.xmax - view.xmin) / (view.ymax - view.ymin), 1.6, 1e-9);
 });
+
+// ── Gustina piksela platna ───────────────────────────────────────────────────
+import { MAX_PIXEL_RATIO, pixelRatio } from "../js/render/transform.js";
+
+test("pixel_ratio_is_capped_so_phone_canvases_stay_cheap", () => {
+  assert.equal(MAX_PIXEL_RATIO, 2);
+  assert.equal(pixelRatio(1), 1);
+  assert.equal(pixelRatio(2), 2);
+  assert.equal(pixelRatio(1.5), 1.5);
+  assert.equal(pixelRatio(3), 2);
+  assert.equal(pixelRatio(3.5), 2);
+  assert.equal(pixelRatio(undefined), 1);
+  assert.equal(pixelRatio(0), 1);
+});

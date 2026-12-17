@@ -3,7 +3,7 @@
 import { formatInt, formatLength, formatMs, formatNum, formatPercent, plural } from "../format.js";
 import { groupMark } from "../groups.js";
 import { canRun, exclusionMessage } from "../limits.js";
-import { RACE_SPEEDS, createRaceClock, needleJump, scaleMaxExp, scalePos } from "../race-clock.js";
+import { RACE_SPEEDS, createRaceClock, nearestIndex, needleJump, scaleMaxExp, scalePos, tickLabelled } from "../race-clock.js";
 import { euclid } from "../render/algos/common.js";
 import { moduleFor } from "../render/algos/index.js";
 import { createStage } from "../render/stage.js";
@@ -20,6 +20,7 @@ const ENTER_MS = 600; // ulaz u trku
 const FINISH_MS = 200; // ruta se podeblja kad algoritam završi
 const JUMP_MS = 300; // kazaljka skače na kraj poslije „Do kraja”
 const SVG_NS = "http://www.w3.org/2000/svg";
+const COLUMNS = ["Dužina rute", "Odstupanje", "Ukupan rad", "solve()"];
 
 // Koraci sa početka bafera čiji je work ≤ zadatog; uklanja ih iz bafera.
 export function takeUntil(buffer, work) {
@@ -135,6 +136,7 @@ export async function mount(el, app) {
   let progressText = "";
   let problem = "";
   let jump = null; // { log, anim } dok kazaljka skače na kraj skale
+  let pickedMark = null; // učesnik čija je oznaka na skali izabrana (dodir ili klik)
 
   // ── Brojač, skala, kontrole ───────────────────────────────────────────────
   const workEl = h("p", { class: "race-work mono", text: "0" });
@@ -168,7 +170,8 @@ export async function mount(el, app) {
       h("div", { class: "race-panel-head" },
         h("span", { class: "race-name" }, groupMark(info.group, 10), h("span", { text: info.title })), statusEl),
       canvas, offEl, footEl);
-    const cells = Array.from({ length: 4 }, () => h("td", { class: "num", text: DASH }));
+    // data-label: na telefonu red tabele postaje kartica, pa svaka vrijednost nosi svoj naziv.
+    const cells = COLUMNS.map((label) => h("td", { class: "num", text: DASH, "data-label": label }));
     const row = h("tr", {},
       h("td", {}, h("span", { class: "name" }, groupMark(info.group, 10), h("span", { text: info.title }))), ...cells);
     const stage = createStage(canvas, { compact: true });
@@ -186,9 +189,7 @@ export async function mount(el, app) {
   const grid = h("div", { class: "race-grid" }, ...lanes.map((lane) => lane.root));
   const table = h("table", { class: "table race-table" },
     h("thead", {}, h("tr", {},
-      h("th", { text: "Algoritam" }), h("th", { class: "num", text: "Dužina rute" }),
-      h("th", { class: "num", text: "Odstupanje" }), h("th", { class: "num", text: "Ukupan rad" }),
-      h("th", { class: "num", text: "solve()" }))),
+      h("th", { text: "Algoritam" }), ...COLUMNS.map((label) => h("th", { class: "num", text: label })))),
     h("tbody", {}, ...lanes.map((lane) => lane.row)));
   const optimalNote = h("p");
   const notes = h("div", { class: "race-notes" }, optimalNote,
@@ -205,12 +206,17 @@ export async function mount(el, app) {
       const tick = h("span", { class: "race-tick mono", text: decadeLabel(exp) });
       tick.style.left = `${(exp / maxExp) * 100}%`;
       if (exp === 0) tick.classList.add("is-first");
+      // Na uskoj skali natpis ima svaka druga dekada (CSS sakriva ostale).
+      if (!tickLabelled(exp, maxExp, true)) tick.classList.add("is-alt");
       return tick;
     }));
     const racers = active().sort((a, b) => a.prepared.totalWork - b.prepared.totalWork);
+    if (pickedMark && !racers.includes(pickedMark)) pickedMark = null;
     marksEl.replaceChildren(...racers.map((lane, i) => {
       const mark = groupMark(lane.info.group, 9);
       mark.classList.add("race-mark");
+      mark.classList.toggle("is-picked", lane === pickedMark);
+      lane.mark = mark;
       mark.title = `${lane.info.title}: ${formatInt(lane.prepared.totalWork)}`;
       mark.style.left = `${scalePos(lane.prepared.totalWork, maxExp) * 100}%`;
       mark.dataset.row = String(i % 2);
@@ -228,7 +234,12 @@ export async function mount(el, app) {
     needleEl.style.left = pos;
     if (problem) noteEl.textContent = problem;
     else if (status === "preparing") noteEl.textContent = progressText;
-    else {
+    else if (pickedMark?.prepared?.ok) {
+      // Ono što miš vidi kao natpis nad oznakom, dodir dobija ovdje.
+      noteEl.textContent =
+        `${pickedMark.info.title} završava na ${formatInt(pickedMark.prepared.totalWork)} osnovnih operacija. ` +
+        "Dodirni drugu oznaku na skali za drugi algoritam, ili istu da se vrati objašnjenje skale.";
+    } else {
       noteEl.textContent =
         "Skala je eksponencijalna: rad raste 10 puta svake 2 sekunde pri brzini 1×. " +
         `Proteklo ${formatNum(elapsedMs / 1000, 1)} s. Oznake na skali pokazuju gdje koji algoritam završava.`;
@@ -370,6 +381,7 @@ export async function mount(el, app) {
     points = current.points ?? [];
     labels = current.labels ?? [];
     status = "idle";
+    pickedMark = null;
     problem = message;
     optimal = null;
     elapsedMs = 0;
@@ -550,6 +562,19 @@ export async function mount(el, app) {
   speedInput.addEventListener("input", () => {
     speed = RACE_SPEEDS[Number(speedInput.value)] ?? 1;
     renderControls();
+  });
+
+  // Dodir ili klik na red oznaka bira najbližu: njen algoritam i ukupan rad ispisuju
+  // se ispod skale (mišem to pokazuje i natpis nad oznakom).
+  marksEl.addEventListener("click", (event) => {
+    const racers = active();
+    const box = marksEl.getBoundingClientRect();
+    if (racers.length === 0 || !(box.width > 0)) return;
+    const x = (event.clientX - box.left) / box.width;
+    const lane = racers[nearestIndex(racers.map((item) => scalePos(item.prepared.totalWork, maxExp)), x)];
+    pickedMark = pickedMark === lane ? null : lane;
+    for (const item of racers) item.mark?.classList.toggle("is-picked", item === pickedMark);
+    renderClock();
   });
 
   // ── Petlja ────────────────────────────────────────────────────────────────

@@ -5,8 +5,8 @@ import { purposeFor, renderRefs } from "../content.js";
 import { report } from "../dev/report.js";
 import { formatInt, formatNum, plural } from "../format.js";
 import { GROUPS, groupMark } from "../groups.js";
-import { WORLD_VIEW, circleLayout, clusterLayout, randomLayout, schoolLayout } from "../layouts.js";
-import { LIMITS, MAX_CITIES, canRun, detailFor, exclusionMessage, heldKarpSampledFrom } from "../limits.js";
+import { WORLD_VIEW, circleLayout, clusterLayout, randomLayout, schoolLayout, viewFor, worldWidthFor } from "../layouts.js";
+import { LIMITS, MAX_CITIES, canRun, detailFor, exclusionMessage, heldKarpSampledFrom, maxCities } from "../limits.js";
 import { SPEEDS, createPlayer } from "../player.js";
 import { euclid } from "../render/algos/common.js";
 import { moduleFor } from "../render/algos/index.js";
@@ -14,6 +14,7 @@ import { lerpRoute, morphSamples, pairRoutes } from "../render/morph.js";
 import { createStage } from "../render/stage.js";
 import { fitView } from "../render/transform.js";
 import { onThemeChange } from "../theme.js";
+import { coarsePointer, hitRadius, isCoarse, tapSlop, togglePick } from "../touch.js";
 
 // Šta sekcija radi za dati algoritam i broj gradova.
 export function runPlan(algo, n, title = algo) {
@@ -71,8 +72,14 @@ const PRESETS = [
   { key: "circle", label: "Krug" },
   { key: "clusters", label: "Klasteri" },
 ];
-const HINT = "klik dodaje grad · prevlačenje ga pomjera";
-const HINT_EMPTY = "Dodaj gradove klikom na platno ili izaberi gotov raspored.";
+// Uputstvo uz platno: na uređaju sa dodirom govori o dodiru, inače o kliku.
+export function hintText({ count, coarse }) {
+  if (count === 0) return `Dodaj gradove ${coarse ? "dodirom" : "klikom"} na platno ili izaberi gotov raspored.`;
+  if (count >= MAX_CITIES) return `Najviše ${MAX_CITIES} gradova.`;
+  return `${coarse ? "dodir" : "klik"} dodaje grad · prevlačenje ga pomjera`;
+}
+// Ispod ove širine prozora važi raspored za telefon i tablet (responsive.css).
+const SMALL_SCREEN = "(max-width: 1279px)";
 const SVG_NS = "http://www.w3.org/2000/svg";
 const FX_MS = { swap: 240 };
 const FX_DEFAULT_MS = 180;
@@ -257,6 +264,10 @@ export async function mount(el, app) {
   let whatSince = -Infinity; // kad je opis koraka posljednji put promijenjen
   let idleCells = null; // statistika dok algoritam ne radi
   let legendKey = null;
+  let picked = -1; // grad čija je oznaka istaknuta dodirom
+  let hovered = -1; // grad pod pokazivačem miša
+  const coarse = coarsePointer();
+  const smallScreen = typeof matchMedia === "function" ? matchMedia(SMALL_SCREEN) : null;
 
   // ── Elementi ──────────────────────────────────────────────────────────────
   const presetButtons = new Map();
@@ -268,7 +279,7 @@ export async function mount(el, app) {
   }
   const countEl = h("span", { class: "lab-count mono" });
   const hintEl = h("span", { class: "lab-hint" });
-  const clearBtn = h("button", { class: "btn-secondary", type: "button", onclick: () => setPoints([], [], WORLD_VIEW, null) }, icon("trash-2"), "Obriši sve");
+  const clearBtn = h("button", { class: "btn-secondary", type: "button", onclick: () => setPoints([], [], viewFor(worldWidth()), null) }, icon("trash-2"), "Obriši sve");
   const toolbar = h("div", { class: "lab-toolbar" }, segment, countEl, hintEl, clearBtn);
 
   const chips = new Map();
@@ -289,6 +300,28 @@ export async function mount(el, app) {
         row),
     );
   }
+
+  // Na telefonu devet čipova ne staje iznad platna, pa izbor ide kroz pravi <select>
+  // sa istim grupama; ime i grupa se crtaju preko njega, kao na mapi.
+  const algoSelect = h("select", { "aria-label": "Algoritam", onchange: (event) => chooseAlgo(event.target.value) });
+  const algoOptions = new Map();
+  for (const group of GROUPS) {
+    const members = registry.algorithms.filter((a) => a.group === group.key);
+    if (members.length === 0) continue;
+    const optgroup = h("optgroup", { label: group.title });
+    for (const info of members) {
+      const option = new Option(info.title, info.name);
+      algoOptions.set(info.name, option);
+      optgroup.append(option);
+    }
+    algoSelect.append(optgroup);
+  }
+  const pickMark = h("span", { class: "map-algo-mark" });
+  const pickName = h("strong");
+  const pickNote = h("span", { class: "map-algo-note" });
+  const algoPick = h("div", { class: "lab-algo-pick" },
+    h("span", { class: "select map-select map-algo" }, pickMark, algoSelect,
+      h("span", { class: "map-algo-text", "aria-hidden": "true" }, pickName, pickNote), icon("chevron-down")));
 
   const canvas = h("canvas", { "aria-label": "Platno sa gradovima" });
   const captionMark = h("span");
@@ -345,9 +378,14 @@ export async function mount(el, app) {
     h("div", { class: "lab-col lab-side" }, whatPanel, codePanel, settingsPanel));
   // Tekst o primjeni je ispod radnog dijela: njegova visina zavisi od algoritma,
   // pa tu ne pomjera platno ni kontrole.
-  body.replaceChildren(toolbar, algoBar, work, purposePanel);
+  body.replaceChildren(toolbar, algoBar, algoPick, work, purposePanel);
 
   const stage = createStage(canvas);
+  // Širina svijeta za gotove rasporede: 1,6 na računaru, po obliku platna na manjem ekranu.
+  function worldWidth() {
+    stage.resize();
+    return worldWidthFor({ width: stage.width, height: stage.height, pad: stage.pad, adaptive: Boolean(smallScreen?.matches) });
+  }
 
   // ── Prikaz ────────────────────────────────────────────────────────────────
   function setWhat(title, detail = "", action = null, fade = false) {
@@ -374,17 +412,22 @@ export async function mount(el, app) {
   function renderToolbar() {
     for (const [key, button] of presetButtons) button.setAttribute("aria-pressed", String(key === preset));
     countEl.textContent = citiesText(points.length);
-    hintEl.textContent =
-      points.length === 0 ? HINT_EMPTY : points.length >= MAX_CITIES ? `Najviše ${MAX_CITIES} gradova.` : HINT;
+    hintEl.textContent = hintText({ count: points.length, coarse });
     clearBtn.disabled = points.length === 0;
     for (const [name, { chip, limit }] of chips) {
       const off = !canRun(name, points.length);
       chip.classList.toggle("is-disabled", off);
       chip.classList.toggle("is-selected", name === algo);
       chip.setAttribute("aria-pressed", String(name === algo));
-      limit.textContent = off ? `≤ ${LIMITS[name].max}` : "";
+      limit.textContent = off ? `≤ ${maxCities(name)}` : "";
       limit.hidden = !off;
+      algoOptions.get(name).textContent = off ? `${infoOf(name).title} (do ${maxCities(name)} gradova)` : infoOf(name).title;
     }
+    const info = infoOf(algo);
+    algoSelect.value = algo;
+    pickMark.replaceChildren(groupMark(info.group, 10));
+    pickName.textContent = info.title;
+    pickNote.textContent = GROUPS.find((group) => group.key === info.group)?.short ?? "";
   }
 
   function renderAlgo() {
@@ -730,7 +773,7 @@ export async function mount(el, app) {
     const info = infoOf(algo);
     const n = points.length;
     const plan = runPlan(algo, n, info.title);
-    if (plan.kind === "empty") return idle(HINT_EMPTY);
+    if (plan.kind === "empty") return idle(hintText({ count: 0, coarse }));
     if (plan.kind === "excluded") {
       return idle(plan.message.title, `${plan.message.detail} ${plan.message.hint}`);
     }
@@ -835,23 +878,27 @@ export async function mount(el, app) {
     labels = nextLabels;
     baseView = view;
     preset = nextPreset;
+    picked = -1;
+    hovered = -1;
+    stage.hover = -1;
     dropGhost();
     store?.set({ points, labels, view, metric: "euclid", preset });
     prepare();
   }
 
   function choosePreset(key) {
+    const width = worldWidth();
     if (key === "school") {
-      const school = schoolLayout(registry);
+      const school = schoolLayout(registry, width);
       return setPoints(school.points, school.labels, school.view, key);
     }
     let next;
     if (key === "random") {
       if (preset === "random") seed += 1;
-      next = randomLayout(24, seed);
-    } else if (key === "circle") next = circleLayout(12);
-    else next = clusterLayout(30, seed);
-    return setPoints(next, numericLabels(next.length), WORLD_VIEW, key);
+      next = randomLayout(24, seed, width);
+    } else if (key === "circle") next = circleLayout(12, width);
+    else next = clusterLayout(30, seed, width);
+    return setPoints(next, numericLabels(next.length), viewFor(width), key);
   }
 
   function chooseAlgo(name) {
@@ -869,20 +916,38 @@ export async function mount(el, app) {
   };
 
   // Oznaka grada pod pokazivačem je istaknuta (i jedina vidljiva kad je gradova mnogo).
-  function setHover(city) {
+  // Prstom nema prelaska preko grada, pa oznaku ističe dodir na grad (i drži je dok
+  // se isti grad ne dodirne ponovo).
+  function showLabel() {
+    const city = hovered >= 0 ? hovered : picked;
     if (stage.hover === city) return;
     stage.hover = city;
     dirty = true;
   }
   canvas.addEventListener("pointerleave", () => {
-    if (!drag) setHover(-1);
+    if (drag) return;
+    hovered = -1;
+    showLabel();
   });
 
+  // Platno pušta uspravno pomjeranje stranice (touch-action: pan-y), da ne zarobi
+  // prst na telefonu. Kad dodir krene sa grada, stranica se ne pomjera: grad se vuče.
+  canvas.addEventListener("touchstart", (event) => {
+    if (event.touches.length !== 1) return;
+    const rect = canvas.getBoundingClientRect();
+    const touch = event.touches[0];
+    const hit = stage.hitCity(touch.clientX - rect.left, touch.clientY - rect.top, hitRadius("touch", 10));
+    if (hit >= 0 && event.cancelable) event.preventDefault();
+  }, { passive: false });
+
   canvas.addEventListener("pointerdown", (event) => {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || drag) return;
     const [px, py] = pointerPos(event);
-    const hit = stage.hitCity(px, py, 10);
-    drag = { index: hit, startX: px, startY: py, moved: false };
+    const hit = stage.hitCity(px, py, hitRadius(event.pointerType, 10));
+    drag = {
+      index: hit, startX: px, startY: py, moved: false,
+      id: event.pointerId, slop: tapSlop(event.pointerType), touch: isCoarse(event.pointerType),
+    };
     try {
       canvas.setPointerCapture(event.pointerId);
     } catch {
@@ -893,14 +958,21 @@ export async function mount(el, app) {
   canvas.addEventListener("pointermove", (event) => {
     const [px, py] = pointerPos(event);
     if (!drag) {
+      if (isCoarse(event.pointerType)) return;
       const hit = stage.hitCity(px, py, 10);
       canvas.style.cursor = hit >= 0 ? "grab" : "crosshair";
-      setHover(hit);
+      hovered = hit;
+      showLabel();
       return;
     }
-    if (Math.hypot(px - drag.startX, py - drag.startY) > 3) drag.moved = true;
+    if (event.pointerId !== drag.id) return;
+    if (Math.hypot(px - drag.startX, py - drag.startY) > drag.slop) drag.moved = true;
     if (drag.index < 0 || !drag.moved) return;
     canvas.style.cursor = "grabbing";
+    if (drag.touch && picked !== drag.index) {
+      picked = drag.index; // oznaka grada koji se vuče prstom ostaje vidljiva
+      showLabel();
+    }
     const x = Math.min(stage.width - 8, Math.max(8, px));
     const y = Math.min(stage.height - 8, Math.max(8, py));
     // Izmjena na mjestu: platno i stanje algoritma čitaju isti niz, pa grane prate grad.
@@ -908,17 +980,28 @@ export async function mount(el, app) {
     dirty = true;
   });
   const endDrag = (event) => {
-    if (!drag) return;
-    const { index, moved } = drag;
+    if (!drag || event.pointerId !== drag.id) return;
+    const { index, moved, touch } = drag;
     drag = null;
     canvas.style.cursor = "";
+    const moveCity = () => {
+      // Novo pokretanje tek kad se grad pusti.
+      setPoints(points.map((p) => [...p]), labels, baseView, null);
+      if (touch) {
+        picked = index;
+        showLabel();
+      }
+    };
     if (event.type === "pointercancel") {
-      if (index >= 0 && moved) setPoints(points.map((p) => [...p]), labels, baseView, null);
+      if (index >= 0 && moved) moveCity();
       return;
     }
     if (index >= 0) {
-      // Novo pokretanje tek kad se grad pusti.
-      if (moved) setPoints(points.map((p) => [...p]), labels, baseView, null);
+      if (moved) moveCity();
+      else if (touch) {
+        picked = togglePick(picked, index);
+        showLabel();
+      }
       return;
     }
     if (moved) return;
@@ -928,11 +1011,28 @@ export async function mount(el, app) {
     }
     const [px, py] = pointerPos(event);
     const next = [...points.map((p) => [...p]), stage.toWorld(px, py)];
-    const view = points.length === 0 ? WORLD_VIEW : baseView;
+    const view = points.length === 0 ? viewFor(worldWidth()) : baseView;
     setPoints(next, numericLabels(next.length), view, null);
   };
   canvas.addEventListener("pointerup", endDrag);
   canvas.addEventListener("pointercancel", endDrag);
+
+  // Na manjem ekranu kontrole su zalijepljene za dno prozora dok se gleda platno;
+  // liniju iznad sebe imaju samo tada (responsive.css).
+  let stuckQueued = false;
+  const checkStuck = () => {
+    stuckQueued = false;
+    const stuck = Boolean(smallScreen?.matches) && controls.getBoundingClientRect().bottom >= window.innerHeight - 1;
+    controls.classList.toggle("is-stuck", stuck);
+  };
+  const queueStuck = () => {
+    if (stuckQueued) return;
+    stuckQueued = true;
+    requestAnimationFrame(checkStuck);
+  };
+  window.addEventListener("scroll", queueStuck, { passive: true });
+  window.addEventListener("resize", queueStuck);
+  queueStuck();
 
   speedInput.addEventListener("input", () => {
     speed = SPEEDS[Number(speedInput.value)];

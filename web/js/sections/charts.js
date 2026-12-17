@@ -3,8 +3,8 @@
 import { formatInt, formatNum } from "../format.js";
 import { GROUPS, groupMark } from "../groups.js";
 import {
-  decadeTicks, exponentOf, formatTime, linePath, linearScale, logScale, machineLabel, niceCeil, RATIO_ROWS, ratioRange,
-  seriesFor, spreadLabels,
+  decadeTicks, exponentOf, formatTime, linePath, linearScale, logScale, machineLabel, niceCeil, plotFor, RATIO_ROWS,
+  ratioRange, seriesFor, spreadLabels,
 } from "./chart-math.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -116,8 +116,20 @@ function attachHover({ wrap, svg, plot, layer, pick }) {
     tip.hidden = true;
     layer.replaceChildren();
   };
-  svg.addEventListener("pointerleave", clear);
-  svg.addEventListener("pointermove", (event) => {
+  // Mišem ispis prati pokazivač i nestaje kad on izađe. Prstom se javlja na dodir ili
+  // prevlačenje po grafikonu i ostaje dok se ne dodirne nešto drugo na stranici.
+  let pinned = false;
+  svg.addEventListener("pointerleave", (event) => {
+    if (event.pointerType !== "touch") clear();
+  });
+  document.addEventListener("pointerdown", (event) => {
+    if (pinned && !svg.contains(event.target)) {
+      pinned = false;
+      clear();
+    }
+  });
+  const show = (event) => {
+    if (event.pointerType === "touch") pinned = true;
     const box = svg.getBoundingClientRect();
     const scale = svg.viewBox.baseVal.width / box.width;
     const px = (event.clientX - box.left) * scale - plot.left;
@@ -140,10 +152,15 @@ function attachHover({ wrap, svg, plot, layer, pick }) {
     tip.hidden = false;
     const left = (plot.left + found.x) / scale;
     const flip = found.x > plot.width / 2;
-    tip.style.left = flip ? "" : `${left + 14}px`;
-    tip.style.right = flip ? `${box.width - left + 14}px` : "";
+    // Ispis stoji uz kursor, sa strane na kojoj ima mjesta, i ne izlazi iz okvira grafikona.
+    const wide = tip.offsetWidth;
+    const at = flip ? left - 14 - wide : left + 14;
+    tip.style.left = `${Math.max(0, Math.min(at, box.width - wide))}px`;
     tip.style.top = `${(plot.top + 8) / scale}px`;
-  });
+    return undefined;
+  };
+  svg.addEventListener("pointermove", show);
+  svg.addEventListener("pointerdown", show);
 }
 
 function nearest(values, target, distance) {
@@ -160,11 +177,11 @@ function nearest(values, target, distance) {
 }
 
 // ── Grafikon vremena ─────────────────────────────────────────────────────────
-function timeChart(bench, algos) {
-  const plot = { left: 58, top: 12, width: 820, height: 400 };
+function timeChart(bench, algos, width = null) {
+  const plot = plotFor("time", width);
   const svg = s("svg", {
-    class: "chart",
-    viewBox: `0 0 ${plot.left + plot.width + 24} ${plot.top + plot.height + 58}`,
+    class: plot.fitted ? "chart is-fitted" : "chart",
+    viewBox: `0 0 ${plot.left + plot.width + plot.right} ${plot.top + plot.height + plot.bottom}`,
     role: "img",
     "aria-label": "Vrijeme rješavanja po algoritmu u zavisnosti od broja gradova; obje ose su logaritamske.",
   });
@@ -179,17 +196,17 @@ function timeChart(bench, algos) {
       s("text", { class: "chart-tick", x: -14, y: y(tick) + 4, "text-anchor": "end" }, formatTime(tick)),
     );
   }
-  for (const tick of TIME_X_TICKS) {
-    root.append(
-      s("line", { class: "chart-grid", x1: x(tick), x2: x(tick), y1: 0, y2: plot.height }),
-      s("text", { class: "chart-tick", x: x(tick), y: plot.height + 20, "text-anchor": "middle" }, formatInt(tick)),
-    );
-  }
+  TIME_X_TICKS.forEach((tick, i) => {
+    root.append(s("line", { class: "chart-grid", x1: x(tick), x2: x(tick), y1: 0, y2: plot.height }));
+    // Na uskom polju natpis ima svaka druga crta, da se brojevi ne dodiruju.
+    if (plot.narrow && i % 2 === 1) return;
+    root.append(s("text", { class: "chart-tick", x: x(tick), y: plot.height + 20, "text-anchor": "middle" }, formatInt(tick)));
+  });
   root.append(
     s("path", { class: "chart-axis", d: `M0,0V${plot.height}H${plot.width}` }),
     s("text", { class: "chart-tick", x: plot.width, y: plot.height + 42, "text-anchor": "end" }, "broj gradova n"),
     s("line", { class: "chart-limit", x1: 0, x2: plot.width, y1: y(LIMIT_S), y2: y(LIMIT_S) }),
-    s("text", { class: "chart-tick", x: plot.width - 22, y: y(LIMIT_S) + 17, "text-anchor": "end" }, `granica mjerenja: ${LIMIT_S} s po pokretanju`),
+    s("text", { class: "chart-tick", x: plot.width - (plot.narrow ? 6 : 22), y: y(LIMIT_S) + 17, "text-anchor": "end" }, `granica mjerenja: ${LIMIT_S} s po pokretanju`),
   );
 
   const lines = new Map(); // ime → <g>
@@ -203,11 +220,21 @@ function timeChart(bench, algos) {
     lines.set(algo.name, g);
     root.append(g);
   }
+  // Natpisi u polju: mjesta iz dizajna, srazmjerno polju. Natpis koji ne bi stao do
+  // desne ivice poravnava se uz nju; na uskom polju objašnjenja idu ispod grafikona.
+  const noteList = h("ul", "chart-notes");
   for (const [nx, ny, title, detail] of NOTES) {
-    root.append(
-      s("text", { class: "chart-note-title", x: nx, y: ny }, title),
-      s("text", { class: "chart-note-detail", x: nx, y: ny + 18 }, detail),
-    );
+    const px = (nx / 820) * plot.width;
+    // Na uskom polju gornji natpisi silaze ispod natpisa granice mjerenja.
+    const py = (ny / 400) * plot.height + (plot.narrow && ny < 200 ? 16 : 0);
+    const longest = Math.max(title.length, plot.narrow ? 0 : detail.length) * 7;
+    const end = plot.fitted && px + longest > plot.width - 4;
+    const at = { x: end ? plot.width - 6 : px, "text-anchor": end ? "end" : "start" };
+    root.append(s("text", { class: "chart-note-title", ...at, y: py }, title));
+    if (!plot.narrow) root.append(s("text", { class: "chart-note-detail", ...at, y: py + 18 }, detail));
+    const item = h("li");
+    item.append(h("strong", "", title), `: ${detail}`);
+    noteList.append(item);
   }
   const layer = s("g", { class: "chart-hover" });
   root.append(layer);
@@ -232,7 +259,10 @@ function timeChart(bench, algos) {
     svg.classList.toggle("has-focus", name !== null);
     for (const [algo, g] of lines) g.classList.toggle("is-focus", algo === name);
   };
-  return { el: wrap, focus };
+  const el = h("div", "chart-fig");
+  el.append(wrap);
+  if (plot.narrow) el.append(noteList);
+  return { el, focus };
 }
 
 // ── Tabele rasta ─────────────────────────────────────────────────────────────
@@ -244,6 +274,7 @@ function growthTables(bench, algos, focus) {
     return span;
   };
   const rollers = []; // { group, cell, render(t) }: izmjerene vrijednosti koje se odvrte uz svoju liniju
+  let pinnedRow = null; // { name, row }: red čija je linija zadržana istaknuta
   const addRow = (body, algo, values, digits) => {
     const row = h("tr");
     row.tabIndex = 0;
@@ -251,10 +282,21 @@ function growthTables(bench, algos, focus) {
     const cell = h("td", "num", values.length > 0 ? render(1) : "–");
     if (values.length > 0) rollers.push({ group: algo.group, cell, render });
     row.append(nameCell(algo, { sample: true }), cell, h("td", "num chart-theory", THEORY[algo.name] ?? ""));
-    row.addEventListener("pointerenter", () => focus(algo.name));
-    row.addEventListener("pointerleave", () => focus(null));
+    // Prelazak mišem ili fokus ističe liniju; dodir (klik) je zadrži dok se red ne dodirne ponovo.
+    row.addEventListener("pointerenter", (event) => {
+      if (event.pointerType !== "touch") focus(algo.name);
+    });
+    row.addEventListener("pointerleave", (event) => {
+      if (event.pointerType !== "touch") focus(pinnedRow?.name ?? null);
+    });
     row.addEventListener("focus", () => focus(algo.name));
-    row.addEventListener("blur", () => focus(null));
+    row.addEventListener("blur", () => focus(pinnedRow?.name ?? null));
+    row.addEventListener("click", () => {
+      pinnedRow?.row.classList.remove("is-highlighted");
+      pinnedRow = pinnedRow?.name === algo.name ? null : { name: algo.name, row };
+      pinnedRow?.row.classList.add("is-highlighted");
+      focus(pinnedRow?.name ?? null);
+    });
     body.append(row);
   };
 
@@ -321,11 +363,11 @@ function drawIn(root, motion, onGroup = () => {}) {
 }
 
 // ── Odstupanje na malim instancama ───────────────────────────────────────────
-function qualityChart(bench, algos) {
-  const plot = { left: 44, top: 12, width: 500, height: 240 };
+function qualityChart(bench, algos, width = null) {
+  const plot = plotFor("quality", width);
   const svg = s("svg", {
-    class: "chart",
-    viewBox: `0 0 ${plot.left + plot.width + 176} ${plot.top + plot.height + 46}`,
+    class: plot.fitted ? "chart is-fitted" : "chart",
+    viewBox: `0 0 ${plot.left + plot.width + plot.right} ${plot.top + plot.height + plot.bottom}`,
     role: "img",
     "aria-label": "Prosječno odstupanje od optimuma u procentima na malim instancama.",
   });
@@ -360,9 +402,19 @@ function qualityChart(bench, algos) {
     root.append(g);
     shown.push({ algo, lastValue: series[series.length - 1][1] });
   }
-  // Oznake uz kraj linija; one koje bi se preklopile razmiču se na 18 px.
+  // Oznake uz kraj linija; one koje bi se preklopile razmiču se na 18 px. Na uskom
+  // polju za njih nema mjesta, pa ista imena i vrijednosti stoje u legendi ispod.
+  const legend = h("ul", "chart-legend");
   const ys = spreadLabels(shown.map((item) => y(item.lastValue)), 18, 0, plot.height);
   shown.forEach((item, i) => {
+    if (plot.narrow) {
+      const row = h("li");
+      const name = h("span", "name");
+      name.append(groupMark(item.algo.group, 9), lineSample(item.algo), item.algo.title);
+      row.append(name, h("span", "num", `${formatNum(item.lastValue, 1)} %`));
+      legend.append(row);
+      return;
+    }
     const label = s("text", { class: "chart-label", x: plot.width + 34, y: ys[i] + 4 }, item.algo.title);
     label.append(s("tspan", { class: "chart-label-value", dx: 8 }, formatNum(item.lastValue, 1)));
     root.append(svgMark(item.algo.group, plot.width + 20, ys[i], 9), label);
@@ -384,7 +436,13 @@ function qualityChart(bench, algos) {
       return { x: x(n), title: `n = ${formatInt(n)}`, rows: found };
     },
   });
-  return wrap;
+  const el = h("div", "chart-fig");
+  el.append(wrap);
+  if (plot.narrow) {
+    const last = ns[ns.length - 1];
+    el.append(h("p", "eyebrow chart-legend-title", `Odstupanje za n = ${formatInt(last)}`), legend);
+  }
+  return el;
 }
 
 // ── Tabela TSPLIB ────────────────────────────────────────────────────────────
@@ -408,8 +466,16 @@ function tsplibTable(bench, algos) {
     }
     body.append(tr);
   }
+  // Na telefonu šest kolona ne staje: tabela skroluje vodoravno u svom okviru, a
+  // kolona sa imenom ostaje na mjestu.
   const box = h("div");
-  box.append(el);
+  const scroll = h("div", "chart-scroll");
+  scroll.tabIndex = 0;
+  scroll.setAttribute("role", "group");
+  scroll.setAttribute("aria-label", "Tabela odstupanja na TSPLIB instancama");
+  el.classList.add("chart-table--tsplib");
+  scroll.append(el);
+  box.append(scroll);
   const time = (algo) => rows.find((row) => row.algo === algo && row.instance === "kroA200")?.time_s;
   const [twoOpt, annealing, ants] = [time("two_opt"), time("simulated_annealing"), time("ant_colony")];
   if (twoOpt !== undefined && annealing !== undefined && ants !== undefined) {
@@ -451,8 +517,13 @@ export async function mount(el, app) {
   const lead = h("p", "section-lead", `Vremena su izmjerena u običnom Pythonu (${meta.python}, ${machineLabel(meta.machine)}, ${dateLabel(meta.date)}), a ne u browseru. Svaka tačka je medijana preko 10 nasumičnih instanci te veličine.`);
   el.querySelector(".section-head")?.append(lead);
 
-  const time = timeChart(bench, algos);
-  const growth = growthTables(bench, algos, time.focus);
+  // Ispod 1024 px grafikoni se crtaju u širini okvira, 1 : 1, da slova ostanu čitljiva;
+  // na širem prozoru ostaju mjere iz dizajna.
+  const fitted = typeof matchMedia === "function" ? matchMedia("(max-width: 1023px)") : null;
+  const frameWidth = () => (fitted?.matches ? Math.round(body.getBoundingClientRect().width) || null : null);
+  let drawnWidth = frameWidth();
+  let time = timeChart(bench, algos, drawnWidth);
+  const growth = growthTables(bench, algos, (name) => time.focus(name));
   const top = h("div", "charts-top");
   top.append(
     block("Vrijeme rješavanja u zavisnosti od broja gradova", "Obje ose su logaritamske: prava linija znači stepeni rast, a linija koja se savija naviše eksponencijalni.", time.el),
@@ -460,7 +531,7 @@ export async function mount(el, app) {
   );
 
   const smallNs = bench.quality_small.map((row) => row.n);
-  const quality = qualityChart(bench, algos);
+  let quality = qualityChart(bench, algos, drawnWidth);
   const bottom = h("div", "charts-bottom");
   bottom.append(
     block("Odstupanje od optimuma na malim instancama", `Prosjek u procentima; optimum računa Held-Karp, n = ${Math.min(...smallNs)} do ${Math.max(...smallNs)}.`, quality),
@@ -480,4 +551,19 @@ export async function mount(el, app) {
   });
   if (rolling) for (const item of growth.rollers) item.cell.textContent = item.render(0);
   drawIn(quality, motion);
+
+  // Okretanje telefona ili promjena širine prozora: grafikoni se crtaju ponovo, bez animacije.
+  if (typeof ResizeObserver !== "undefined") {
+    new ResizeObserver(() => {
+      const width = frameWidth();
+      if (width === drawnWidth) return;
+      drawnWidth = width;
+      const nextTime = timeChart(bench, algos, width);
+      time.el.replaceWith(nextTime.el);
+      time = nextTime;
+      const nextQuality = qualityChart(bench, algos, width);
+      quality.replaceWith(nextQuality);
+      quality = nextQuality;
+    }).observe(body);
+  }
 }

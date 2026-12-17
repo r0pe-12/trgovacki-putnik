@@ -3,7 +3,7 @@
 import { REPO_URL } from "../config.js";
 import { renderSourceList } from "../content.js";
 import { formatInt, plural } from "../format.js";
-import { createRouteView, el, icon, introFrame, loadIntroData, readout, routeLengthText, SWAP_MS } from "./intro.js";
+import { createRouteView, el, icon, introFrame, loadIntroData, readout, routeLengthText, stackedLayout, SWAP_MS } from "./intro.js";
 
 const CARD_WIDTH = 500;
 const DRAW_MS = 1600; // iscrtavanje rute
@@ -72,6 +72,8 @@ export async function mount(section, app) {
     data,
     lineWidth: 2,
     area(w, h) {
+      // Složen raspored: platno je samostalna traka ispod kartuše.
+      if (stackedLayout()) return { x: 24, y: 24, w: Math.max(1, w - 48), h: Math.max(1, h - 48) };
       const gutter = Math.max(64, (w - 1440) / 2 + 64);
       const x = Math.max(w * 0.42, gutter + CARD_WIDTH + 48);
       return { x, y: 64, w: Math.max(1, w - gutter - x), h: Math.max(1, h - 64 - 130) };

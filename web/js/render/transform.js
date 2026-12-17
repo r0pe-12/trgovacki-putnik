@@ -1,6 +1,15 @@
 // Preslikavanje svijeta (koordinate gradova) na platno. Razmjera je ista po obje ose,
 // a y u svijetu raste naviše.
 
+// Gustina piksela platna. Telefoni imaju 3 i više piksela po CSS pikselu; platno
+// sa toliko piksela crta se više nego dvostruko sporije, a razlika se ne vidi.
+export const MAX_PIXEL_RATIO = 2;
+
+export function pixelRatio(devicePixelRatio, max = MAX_PIXEL_RATIO) {
+  const ratio = Number(devicePixelRatio);
+  return Number.isFinite(ratio) && ratio > 0 ? Math.min(ratio, max) : 1;
+}
+
 // Pravougaonik koji obuhvata tačke uz dati odnos širine i visine.
 // Radi i bez tačaka, sa jednom tačkom i kad su sve na istom mjestu.
 export function fitView(points, aspect, margin = 0.15) {

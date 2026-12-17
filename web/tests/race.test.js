@@ -174,3 +174,20 @@ test("cancelled_preparation_rejects", async () => {
   const engine = fakeEngine({ fail: { two_opt: new EngineError("aborted", "prekid") } });
   await assert.rejects(prepare(engine, people("two_opt"), POINTS, () => {}), (error) => error.kind === "aborted");
 });
+
+// ── Skala na uskom ekranu i izbor oznake dodirom ─────────────────────────────
+import { nearestIndex, tickLabelled } from "../js/race-clock.js";
+
+test("sparse_scale_labels_every_other_decade_and_always_the_last", () => {
+  const shown = (maxExp, sparse) => Array.from({ length: maxExp + 1 }, (_, exp) => tickLabelled(exp, maxExp, sparse));
+  assert.deepEqual(shown(4, false), [true, true, true, true, true]);
+  assert.deepEqual(shown(6, true), [true, false, true, false, true, false, true]);
+  assert.deepEqual(shown(7, true), [false, true, false, true, false, true, false, true]);
+});
+
+test("nearest_index_picks_the_closest_mark", () => {
+  assert.equal(nearestIndex([10, 40, 90], 35), 1);
+  assert.equal(nearestIndex([10, 40, 90], 0), 0);
+  assert.equal(nearestIndex([10, 40, 90], 500), 2);
+  assert.equal(nearestIndex([], 5), -1);
+});

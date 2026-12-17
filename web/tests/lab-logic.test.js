@@ -9,6 +9,7 @@ import {
   READ_MS,
   fadeEdges,
   fadesText,
+  hintText,
   idleStats,
   legendItems,
   paramControls,
@@ -209,4 +210,12 @@ test("pseudocode_frame_fades_the_edge_that_hides_more_lines", () => {
   assert.equal(fadeEdges(83, 250, 333), "top");
   assert.equal(fadeEdges(0.5, 250, 250.4), "", "razlika manja od piksela");
   assert.equal(fadeEdges(0, 0, 333), "");
+});
+
+test("hint_names_the_gesture_of_the_device", () => {
+  assert.equal(hintText({ count: 5, coarse: false }), "klik dodaje grad · prevlačenje ga pomjera");
+  assert.equal(hintText({ count: 5, coarse: true }), "dodir dodaje grad · prevlačenje ga pomjera");
+  assert.equal(hintText({ count: 0, coarse: false }), "Dodaj gradove klikom na platno ili izaberi gotov raspored.");
+  assert.equal(hintText({ count: 0, coarse: true }), "Dodaj gradove dodirom na platno ili izaberi gotov raspored.");
+  assert.equal(hintText({ count: 200, coarse: true }), "Najviše 200 gradova.");
 });

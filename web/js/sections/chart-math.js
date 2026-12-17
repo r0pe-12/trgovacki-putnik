@@ -98,3 +98,22 @@ export function machineLabel(machine) {
   if (!match) return text;
   return match[2] === "arm64" ? `Apple silicon, macOS ${match[1]}` : `macOS ${match[1]}, ${match[2]}`;
 }
+
+// Polje grafikona. Bez širine vraća mjere iz dizajna (SVG se skalira sa kolonom).
+// Sa širinom okvira (telefon, tablet) grafikon se crta 1 : 1, pa slova ostaju
+// iste veličine i kad je okvir uzak; `narrow` znači da nema mjesta za natpise u polju.
+const NARROW_BELOW = 560;
+export function plotFor(kind, width = null) {
+  const fitted = Number.isFinite(width) && width > 0;
+  const narrow = fitted && width < NARROW_BELOW;
+  if (kind === "quality") {
+    const right = narrow ? 12 : 176;
+    const base = { left: 44, top: 12, width: 500, height: narrow ? 220 : 240, right, bottom: 46, narrow, fitted };
+    return fitted ? { ...base, width: Math.max(120, width - base.left - right) } : base;
+  }
+  const base = { left: 58, top: 12, width: 820, height: 400, right: 24, bottom: 58, narrow, fitted };
+  if (!fitted) return base;
+  const left = 50;
+  const right = 12;
+  return { ...base, left, right, width: Math.max(160, width - left - right), height: narrow ? 300 : 380 };
+}

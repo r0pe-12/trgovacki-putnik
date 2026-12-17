@@ -3,6 +3,7 @@
 
 import { formatInt, formatNum } from "../format.js";
 import { GROUPS, groupMark } from "../groups.js";
+import { pixelRatio } from "../render/transform.js";
 
 export const HIGHLIGHT_MS = 60;
 export const MORPH_MS = 120;
@@ -11,6 +12,11 @@ export const REST_MS = 3000;
 const MAX_DT_MS = 100;
 const WORLD_WIDTH = 1.6;
 const GRID_PX = 120;
+
+// Ispod 1024 px uvod i kraj slažu platno i kartušu jedno ispod drugog (responsive.css).
+export function stackedLayout() {
+  return typeof matchMedia === "function" && matchMedia("(max-width: 1023px)").matches;
+}
 
 // Stanje animacije u trenutku timeMs. `order` i `length` su ruta prije zamjene swapIndex
 // (u mirovanju konačna ruta); ciklus se ponavlja.
@@ -99,7 +105,7 @@ export function createRouteView(canvas, { data, area, lineWidth = 1.75, trace = 
 
   function resize() {
     const box = canvas.getBoundingClientRect();
-    const ratio = window.devicePixelRatio || 1;
+    const ratio = pixelRatio(window.devicePixelRatio);
     width = box.width;
     height = box.height;
     canvas.width = Math.max(1, Math.round(width * ratio));
@@ -237,7 +243,10 @@ export async function mount(section, app) {
   const view = createRouteView(canvas, {
     data,
     trace: true,
-    area: (w, h) => ({ x: 64, y: 48, w: Math.max(1, w - 128), h: Math.max(1, h - 96) }),
+    // Na složenom rasporedu (telefon, tablet) platno je traka iznad kartuše, pa su margine manje.
+    area: (w, h) => (stackedLayout()
+      ? { x: 24, y: 24, w: Math.max(1, w - 48), h: Math.max(1, h - 48) }
+      : { x: 64, y: 48, w: Math.max(1, w - 128), h: Math.max(1, h - 96) }),
   });
   read.root.hidden = false;
   setText(read.values[2], `${routeLengthText(data.initial_length)} · ${routeLengthText(data.final_length)}`);

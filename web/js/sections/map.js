@@ -5,12 +5,14 @@ import { renderRefs } from "../content.js";
 import { formatInt, formatNum, formatPercent, plural } from "../format.js";
 import { EARTH_RADIUS_KM, haversineKm, legs, makeProjection } from "../geo.js";
 import { GROUPS, groupMark } from "../groups.js";
-import { LIMITS, canRun } from "../limits.js";
+import { canRun, maxCities } from "../limits.js";
 import { createPlayer } from "../player.js";
 import { moduleFor } from "../render/algos/index.js";
+import { overlapArea } from "../render/labels.js";
 import { lerpRoute, morphSamples, pairRoutes } from "../render/morph.js";
 import { createStage } from "../render/stage.js";
 import { cssVar, onThemeChange } from "../theme.js";
+import { hitRadius } from "../touch.js";
 import { paramControls, paramsFor, runPlan } from "./lab.js";
 
 const START_ORIGIN = "Podgorica";
@@ -43,10 +45,66 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 export function algoNote(info, cityCount) {
   const parts = [info.exact ? "tačan" : "približan"];
   if (info.randomized) parts.push("sa slučajnošću");
-  const max = LIMITS[info.name]?.max;
+  const max = maxCities(info.name);
   if (max < cityCount) parts.push(`do ${formatInt(max)} gradova`);
   return parts.join(", ");
 }
+
+// Strana tačke na kojoj stoji naziv grada. `home` je strana iz dizajna; kad naziv
+// tamo izlazi iz karte širine `canvas`, desni prelazi lijevo, a inače ide ispod tačke. Nazivi iznad i ispod tačke ostaju gdje jesu.
+const LABEL_GAP = 14;
+const LABEL_EDGE = 4;
+export function labelSide({ home, x, width, canvas }) {
+  if (home !== "left" && home !== "right") return home;
+  const fits = {
+    left: x - LABEL_GAP - width >= LABEL_EDGE,
+    right: x + LABEL_GAP + width <= canvas - LABEL_EDGE,
+  };
+  if (fits[home]) return home;
+  // Naziv lijevo od tačke koji ne stane ide ispod nje, kao u rasporedu za računar na 1280 px.
+  return home === "right" && fits.left ? "left" : "bottom";
+}
+// Pravougaonik naziva na datoj strani tačke (isti razmaci kao .map-label u CSS-u).
+function labelBox({ x, y, width: w, height: h }, side) {
+  if (side === "right") return [x + 10, y - h / 2, x + 10 + w, y + h / 2];
+  if (side === "left") return [x - 10 - w, y - h / 2, x - 10, y + h / 2];
+  if (side === "top") return [x - w / 2, y - 8 - h, x + w / 2, y - 8];
+  return [x - w / 2, y + 8, x + w / 2, y + 8 + h];
+}
+
+// Strane naziva na uskoj karti, gdje su gradovi zbijeni: redom kojim su zadati
+// (polazište prvo), svaki naziv ide na prvu stranu na kojoj ne izlazi iz karte i ne
+// prekriva već postavljen naziv ni tuđu tačku; strana iz dizajna se proba prva.
+// `items` su { x, y, width, height, home }; vraća niz strana.
+const SIDES = ["right", "left", "bottom", "top"];
+export function placeMapLabels(items, canvas) {
+  const dots = items.map(({ x, y }) => [x - 6, y - 6, x + 6, y + 6]);
+  const placed = [];
+  return items.map((item, i) => {
+    let best = item.home;
+    let bestCost = Infinity;
+    for (const side of [item.home, ...SIDES.filter((other) => other !== item.home)]) {
+      const box = labelBox(item, side);
+      let cost = 0;
+      if (box[0] < LABEL_EDGE || box[2] > canvas.width - LABEL_EDGE || box[1] < LABEL_EDGE || box[3] > canvas.height - LABEL_EDGE) cost += 1e6;
+      for (const other of placed) cost += 4 * overlapArea(box, other);
+      dots.forEach((dot, j) => {
+        if (j !== i) cost += overlapArea(box, dot);
+      });
+      if (cost < bestCost) {
+        best = side;
+        bestCost = cost;
+        if (cost === 0) break;
+      }
+    }
+    placed.push(labelBox(item, best));
+    return best;
+  });
+}
+
+// Ispod ove širine karte vide se samo nazivi izabranih mjesta: svih dvadeset ne
+// staje bez preklapanja, a ostala su u spisku ispod karte.
+const COMPACT_MAP_PX = 560;
 const ATTRIBUTION =
   "Obris: Natural Earth (javno vlasništvo). Koordinate gradova: © OpenStreetMap contributors (ODbL). " +
   "Projekcija je ravnougaona, sa ispravkom po geografskoj širini.";
@@ -129,6 +187,8 @@ export async function mount(el, app) {
   let dirty = true;
   const dots = new Map(); // grad → { s, anim }: koliko je tačka popunjena dok raste (0 do 1)
   let ghost = null; // { points, group, pair, t, anim }: stara ruta koja prelazi u novu
+  let placed = false; // nazivi gradova su postavljeni za trenutni izbor i veličinu karte
+  let pointerType = "mouse"; // vrsta posljednjeg pokazivača na karti (prst ima veću metu)
 
   // ── Elementi ──────────────────────────────────────────────────────────────
   const canvas = h("canvas", { "aria-label": "Karta Crne Gore sa gradovima i rutom" });
@@ -220,6 +280,7 @@ export async function mount(el, app) {
     originSelect.value = String(origin);
     countEl.textContent = `${formatInt(stops.size)} od ${formatInt(cities.length - 1)}`;
     chipBox.replaceChildren(...chips.filter((_, i) => i !== origin));
+    placed = false; // izabrani nazivi su veći, pa im se strana bira ponovo
     chips.forEach((chip, i) => {
       const on = stops.has(i);
       chip.classList.toggle("is-checked", on);
@@ -232,7 +293,7 @@ export async function mount(el, app) {
     for (const [name, option] of algoOptions) {
       const off = !canRun(name, n);
       option.disabled = off;
-      option.textContent = off ? `${infoOf(name).title} (do ${LIMITS[name].max} gradova)` : infoOf(name).title;
+      option.textContent = off ? `${infoOf(name).title} (do ${maxCities(name)} gradova)` : infoOf(name).title;
     }
     algoSelect.value = algo;
     algoMark.replaceChildren(groupMark(info.group, 10));
@@ -300,14 +361,28 @@ export async function mount(el, app) {
 
   // ── Crtanje ───────────────────────────────────────────────────────────────
   function placeLabels() {
+    const compact = stage.width < COMPACT_MAP_PX;
+    mapBox.classList.toggle("is-compact", compact);
+    const screens = world.map(([wx, wy]) => stage.toScreen(wx, wy));
     labelEls.forEach((label, i) => {
-      const [x, y] = stage.toScreen(world[i][0], world[i][1]);
-      label.style.left = `${x}px`;
-      label.style.top = `${y}px`;
-      // Na užoj karti naziv lijevo od tačke može izaći iz panela; tada ide ispod tačke.
-      if (label.dataset.home === "left") {
-        label.dataset.side = x - 14 - label.offsetWidth >= 4 ? "left" : "bottom";
-      }
+      label.style.left = `${screens[i][0]}px`;
+      label.style.top = `${screens[i][1]}px`;
+    });
+    if (compact) {
+      // Vide se samo nazivi polazišta i izabranih mjesta; raspoređuju se da se ne prekriju.
+      const shown = [origin, ...[...stops].sort((a, b) => screens[a][1] - screens[b][1])];
+      const sides = placeMapLabels(shown.map((i) => ({
+        x: screens[i][0], y: screens[i][1], width: labelEls[i].offsetWidth, height: labelEls[i].offsetHeight, home: labelEls[i].dataset.home,
+      })), { width: stage.width, height: stage.height });
+      shown.forEach((i, k) => {
+        labelEls[i].dataset.side = sides[k];
+      });
+      return;
+    }
+    labelEls.forEach((label, i) => {
+      // Naziv koji bi izašao iz panela prelazi na drugu stranu tačke ili ispod nje.
+      const width = label.offsetWidth;
+      if (width > 0) label.dataset.side = labelSide({ home: label.dataset.home, x: screens[i][0], width, canvas: stage.width });
     });
   }
 
@@ -373,11 +448,13 @@ export async function mount(el, app) {
     const mono = cssVar("--font-mono", canvas) || "monospace";
     const display = cssVar("--font-display", canvas) || "serif";
     const [sx, sy] = stage.toScreen(...projection.toXY(SEA.lat, SEA.lon));
-    g.font = `italic 400 18px ${display}`;
+    // Na uskoj karti natpis mora je manji i odmaknut od oznake paralele ispod sebe.
+    const compact = stage.width < COMPACT_MAP_PX;
+    g.font = `italic 400 ${compact ? 15 : 18}px ${display}`;
     g.textAlign = "center";
     g.textBaseline = "middle";
     g.fillStyle = cssVar("--text-3", canvas);
-    g.fillText(SEA.text, Math.max(90, sx), sy);
+    g.fillText(SEA.text, Math.max(compact ? 62 : 90, sx), compact ? sy - 8 : sy);
     // Razmjernik: jedinica svijeta je stepen širine.
     const [x0] = stage.toScreen(0, 0);
     const [x1] = stage.toScreen(SCALE_KM / KM_PER_DEG, 0);
@@ -491,7 +568,10 @@ export async function mount(el, app) {
   }
 
   function draw() {
-    if (stage.resize()) placeLabels();
+    if (stage.resize() || !placed) {
+      placed = true;
+      placeLabels();
+    }
     stage.clear();
     drawOutline();
     drawGrid();
@@ -681,7 +761,7 @@ export async function mount(el, app) {
     const px = event.clientX - rect.left;
     const py = event.clientY - rect.top;
     let best = -1;
-    let bestDistance = HIT_RADIUS;
+    let bestDistance = hitRadius(pointerType, HIT_RADIUS);
     world.forEach(([x, y], i) => {
       const [sx, sy] = stage.toScreen(x, y);
       const distance = Math.hypot(sx - px, sy - py);
@@ -692,7 +772,11 @@ export async function mount(el, app) {
     });
     return best;
   };
+  canvas.addEventListener("pointerdown", (event) => {
+    pointerType = event.pointerType || "mouse";
+  });
   canvas.addEventListener("pointermove", (event) => {
+    pointerType = event.pointerType || "mouse";
     const hit = cityAt(event);
     canvas.style.cursor = hit >= 0 && hit !== origin ? "pointer" : "";
   });

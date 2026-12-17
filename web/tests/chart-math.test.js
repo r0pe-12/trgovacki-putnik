@@ -115,3 +115,29 @@ test("machineLabel_reads_the_platform_string", () => {
   assert.equal(machineLabel("Linux-6.8.0-x86_64-with-glibc2.39, x86_64, 16 jezgara"), "Linux-6.8.0-x86_64-with-glibc2.39, x86_64, 16 jezgara");
   assert.equal(machineLabel(undefined), "");
 });
+
+// ── Polje grafikona po širini ────────────────────────────────────────────────
+import { plotFor } from "../js/sections/chart-math.js";
+
+test("plot_keeps_the_design_geometry_without_a_width", () => {
+  assert.deepEqual(plotFor("time"), { left: 58, top: 12, width: 820, height: 400, right: 24, bottom: 58, narrow: false, fitted: false });
+  assert.deepEqual(plotFor("quality"), { left: 44, top: 12, width: 500, height: 240, right: 176, bottom: 46, narrow: false, fitted: false });
+});
+
+test("plot_is_drawn_one_to_one_on_small_screens_so_text_stays_readable", () => {
+  const phone = plotFor("time", 358);
+  assert.equal(phone.left + phone.width + phone.right, 358);
+  assert.equal(phone.fitted, true);
+  assert.equal(phone.narrow, true);
+  assert.equal(phone.height, 300);
+  const tablet = plotFor("time", 720);
+  assert.equal(tablet.left + tablet.width + tablet.right, 720);
+  assert.equal(tablet.narrow, false);
+  // Uski grafikon odstupanja nema mjesta za natpise uz linije: legenda ide ispod.
+  const quality = plotFor("quality", 358);
+  assert.equal(quality.left + quality.width + quality.right, 358);
+  assert.equal(quality.right, 12);
+  assert.equal(quality.narrow, true);
+  assert.equal(plotFor("quality", 720).right, 176);
+  assert.equal(plotFor("quality", 720).narrow, false);
+});

@@ -58,3 +58,46 @@ test("school_layout_uses_registry_points_and_letters", () => {
     assert.ok(y > school.view.ymin && y < school.view.ymax);
   }
 });
+
+// ── Raspored po obliku platna (telefon i tablet) ─────────────────────────────
+import { viewFor, worldWidthFor } from "../js/layouts.js";
+
+test("world_width_stays_at_the_design_value_on_the_desktop_layout", () => {
+  assert.equal(worldWidthFor({ width: 848, height: 540, pad: 28, adaptive: false }), 1.6);
+  assert.equal(worldWidthFor({ width: 688, height: 540, pad: 28, adaptive: false }), 1.6);
+  assert.deepEqual(viewFor(1.6), WORLD_VIEW);
+});
+
+test("world_width_follows_the_canvas_on_small_screens", () => {
+  // Uspravan telefon: platno 358 × 400, polje 302 × 344.
+  assert.equal(worldWidthFor({ width: 358, height: 400, pad: 28, adaptive: true }), 0.9);
+  // Položen telefon: široko i nisko platno, do najviše 2,4.
+  assert.equal(worldWidthFor({ width: 812, height: 240, pad: 28, adaptive: true }), 2.4);
+  // Tablet: blizu odnosa iz dizajna.
+  assert.equal(worldWidthFor({ width: 720, height: 480, pad: 28, adaptive: true }), 1.55);
+  // Vrlo usko platno ne ide ispod 0,8; platno bez veličine daje vrijednost iz dizajna.
+  assert.equal(worldWidthFor({ width: 200, height: 600, pad: 28, adaptive: true }), 0.8);
+  assert.equal(worldWidthFor({ width: 0, height: 0, pad: 28, adaptive: true }), 1.6);
+  assert.deepEqual(viewFor(0.9), { xmin: 0, xmax: 0.9, ymin: 0, ymax: 1 });
+});
+
+test("layouts_fill_a_narrow_world", () => {
+  const within = (points, width) => {
+    for (const [x, y] of points) {
+      assert.ok(x >= 0.03 && x <= width - 0.03, `x = ${x}`);
+      assert.ok(y >= 0 && y <= 1, `y = ${y}`);
+    }
+  };
+  for (const width of [0.8, 0.9, 2.4]) {
+    within(randomLayout(24, 3, width), width);
+    within(circleLayout(12, width), width);
+    within(clusterLayout(30, 3, width), width);
+    // Raspored koristi širinu svijeta, ne samo njegov lijevi dio.
+    const xs = randomLayout(24, 3, width).map(([x]) => x);
+    assert.ok(Math.max(...xs) - Math.min(...xs) > width * 0.6, `width ${width}`);
+  }
+  // Bez zadate širine sve ostaje kao prije.
+  assert.deepEqual(randomLayout(24, 7), randomLayout(24, 7, 1.6));
+  assert.deepEqual(circleLayout(12), circleLayout(12, 1.6));
+  assert.deepEqual(clusterLayout(30, 7), clusterLayout(30, 7, 1.6));
+});

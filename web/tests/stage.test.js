@@ -130,3 +130,17 @@ test("obstacles_are_reported_in_screen_coordinates", () => {
     assert.ok(rect[0] < rect[2] && rect[1] < rect[3]);
   }
 });
+
+test("resize_caps_the_backing_store_at_two_pixels_per_css_pixel", () => {
+  const fake = fakeCanvas();
+  const stage = createStage(fake.canvas);
+  globalThis.window.devicePixelRatio = 3;
+  try {
+    stage.resize();
+    assert.equal(fake.canvas.width, 800);
+    assert.equal(fake.canvas.height, 600);
+    assert.equal(stage.width, 400);
+  } finally {
+    globalThis.window.devicePixelRatio = 1;
+  }
+});

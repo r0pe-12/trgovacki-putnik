@@ -4,7 +4,7 @@
 
 import { cssVar } from "../theme.js";
 import { obstacles, placeLabels } from "./labels.js";
-import { makeTransform } from "./transform.js";
+import { makeTransform, pixelRatio } from "./transform.js";
 
 const DASH = [6, 5];
 // [boja, debljina, crtice]; "accent" je boja grupe.
@@ -79,6 +79,7 @@ export function createStage(canvas, { compact = false } = {}) {
 
   const stage = {
     compact,
+    pad,
     group: "local",
     bigLabels: false, // školski primjer: slova su veća
     finalGrow: 1, // 0..1: koliko je završna ruta podebljana (trka je animira pri završetku)
@@ -98,10 +99,11 @@ export function createStage(canvas, { compact = false } = {}) {
       points = nextPoints;
       labels = nextLabels;
     },
-    // Uzima veličinu elementa i devicePixelRatio; vraća true ako se nešto promijenilo.
+    // Uzima veličinu elementa i gustinu piksela (najviše MAX_PIXEL_RATIO); vraća true
+    // ako se nešto promijenilo.
     resize() {
       const rect = canvas.getBoundingClientRect();
-      const nextDpr = window.devicePixelRatio || 1;
+      const nextDpr = pixelRatio(window.devicePixelRatio);
       const w = Math.round(rect.width);
       const h = Math.round(rect.height);
       if (w === width && h === height && nextDpr === dpr) return false;
