@@ -195,9 +195,19 @@ def test_page_is_responsive():
     assert "narrow-note" not in html, "traka „pravljena za 1280 px” više ne treba"
     assert 'class="menu-toggle"' in html and 'aria-controls="site-menu"' in html
     css = "\n".join(p.read_text(encoding="utf-8") for p in sorted((WEB / "css").glob("*.css")))
-    assert not re.search(r"body\s*\{[^}]*min-width:\s*1280px", css), "tijelo ne smije imati najmanju širinu"
+    assert not re.search(r"body\s*\{[^}]*min-width:\s*1280px", css), (
+        "tijelo ne smije imati najmanju širinu"
+    )
     assert "env(safe-area-inset-left" in css and "env(safe-area-inset-bottom" in css
     # Raspored za računar ostaje netaknut: sva pravila za uže ekrane su u responsive.css.
     assert '<link rel="stylesheet" href="css/responsive.css"' in html
     responsive = (WEB / "css" / "responsive.css").read_text(encoding="utf-8")
     assert "@media (max-width: 1279px)" in responsive
+    # Položen telefon ima svoj raspored: zaglavlje ne ostaje zalijepljeno, da platno dobije visinu.
+    landscape = re.search(
+        r"@media \(max-width: 1023px\) and \(max-height: \d+px\) and \(orientation: landscape\) \{(.*?)\n\}",
+        responsive,
+        re.DOTALL,
+    )
+    assert landscape, "nema pravila za položen telefon"
+    assert re.search(r"\.site-header\s*\{[^}]*position:\s*relative", landscape.group(1))

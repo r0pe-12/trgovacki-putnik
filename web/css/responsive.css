@@ -163,7 +163,9 @@ canvas,
     padding: 0 12px;
   }
   .site-footer {
-    padding: 0 var(--pad-r) 0 var(--pad-l);
+    height: auto;
+    min-height: calc(48px + env(safe-area-inset-bottom, 0px));
+    padding: 0 var(--pad-r) env(safe-area-inset-bottom, 0px) var(--pad-l);
   }
 
   /* Sekcija */
@@ -179,6 +181,10 @@ canvas,
   }
   .section-title {
     font-size: 40px;
+  }
+  /* Veza iz zaglavlja dovodi vrh sekcije odmah ispod zaglavlja (html već ostavlja 56 px). */
+  .section {
+    scroll-margin-top: 0;
   }
 
   /* Uvod i kraj: isti raspored kao na računaru, u manjoj visini. */
@@ -365,6 +371,12 @@ canvas,
     aspect-ratio: 0.86;
     max-height: min(730px, calc(var(--view-h) - 88px));
   }
+  /* Dionice u jednoj koloni: u dvije se nazivi („Pljevlja – Bijelo Polje”) odsijecaju. */
+  .map-legs {
+    grid-auto-flow: row;
+    grid-template-rows: none;
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* Grafikon odstupanja se između 1024 i 1279 px skalira sa kolonom; ne treba da
@@ -529,11 +541,6 @@ canvas,
   /* Mapa */
   .map-work {
     grid-template-columns: minmax(0, 1fr) minmax(300px, 42%);
-  }
-  .map-legs {
-    grid-auto-flow: row;
-    grid-template-rows: none;
-    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -1145,8 +1152,8 @@ canvas,
     content: attr(data-label);
     display: block;
     margin-bottom: 2px;
-    font-size: 9.5px;
-    letter-spacing: 0.6px;
+    font-size: 10.5px;
+    letter-spacing: 0.4px;
     text-transform: uppercase;
     color: var(--text-3);
   }
@@ -1196,6 +1203,10 @@ canvas,
     overscroll-behavior-x: contain;
     scrollbar-width: thin;
     scrollbar-color: var(--line) transparent;
+    /* Sjenka uz desnu ivicu dok ima još kolona; na kraju tabele je prekrije podloga. */
+    background:
+      linear-gradient(var(--bg), var(--bg)) right center / 20px 100% no-repeat local,
+      linear-gradient(to left, var(--line), transparent) right center / 14px 100% no-repeat scroll;
   }
   .chart-table--tsplib {
     width: auto;
@@ -1241,5 +1252,50 @@ canvas,
   }
   .map-km-value {
     font-size: 52px;
+  }
+}
+
+/* ══ Položen telefon: širok, a nizak prozor ════════════════════════════════
+   Visine je oko 300 do 400 px. Zaglavlje zato odlazi sa stranicom umjesto da drži
+   56 px, pa platno laboratorije i karta dobijaju skoro cijelu visinu prozora;
+   kontrole i dalje stoje zalijepljene ispod platna. */
+@media (max-width: 1023px) and (max-height: 520px) and (orientation: landscape) {
+  html {
+    scroll-padding-top: 0;
+  }
+  .site-header {
+    position: relative;
+  }
+  .lab-work {
+    --lab-stage-h: max(230px, calc(var(--view-h) - var(--lab-controls-h) - env(safe-area-inset-bottom, 0px) - 12px));
+  }
+  .map-canvas {
+    top: 12px;
+  }
+  .map-canvas canvas {
+    max-height: calc(var(--view-h) - 24px);
+  }
+  /* Uži položen telefon ima raspored telefona, ali je dovoljno širok da kontrole
+     stanu u jedan red, pa platnu ostaje visina. */
+  @media (max-width: 767px) {
+    /* Meni u dvije kolone, da sve sekcije i tema stanu u nizak prozor. */
+    .site-nav {
+      display: grid;
+      grid-auto-flow: column;
+      grid-template-rows: repeat(4, auto);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: var(--s-6);
+    }
+    .lab-controls {
+      flex-wrap: nowrap;
+      gap: var(--s-2);
+      padding-top: 8px;
+    }
+    .lab-play {
+      flex: 0 1 auto;
+    }
+    .lab-speed input[type="range"] {
+      min-width: 40px;
+    }
   }
 }

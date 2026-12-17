@@ -138,6 +138,9 @@ test("plot_is_drawn_one_to_one_on_small_screens_so_text_stays_readable", () => {
   assert.equal(quality.left + quality.width + quality.right, 358);
   assert.equal(quality.right, 12);
   assert.equal(quality.narrow, true);
-  assert.equal(plotFor("quality", 720).right, 176);
+  // Uz linije stoje ime i vrijednost: najduži par („MST 2-aproksimacija 30,3”) traži
+  // 196 px od kraja polja, inače izlazi iz kolone stranice.
+  assert.equal(plotFor("quality", 720).right, 200);
+  assert.equal(plotFor("quality", 720).left + plotFor("quality", 720).width + plotFor("quality", 720).right, 720);
   assert.equal(plotFor("quality", 720).narrow, false);
 });

@@ -75,9 +75,10 @@ function labelBox({ x, y, width: w, height: h }, side) {
 // Strane naziva na uskoj karti, gdje su gradovi zbijeni: redom kojim su zadati
 // (polazište prvo), svaki naziv ide na prvu stranu na kojoj ne izlazi iz karte i ne
 // prekriva već postavljen naziv ni tuđu tačku; strana iz dizajna se proba prva.
-// `items` su { x, y, width, height, home }; vraća niz strana.
+// `items` su { x, y, width, height, home }; `avoid` su pravougaonici natpisa nacrtanih
+// na platnu (oznake paralela i meridijana), koje naziv ne treba da prekrije. Vraća niz strana.
 const SIDES = ["right", "left", "bottom", "top"];
-export function placeMapLabels(items, canvas) {
+export function placeMapLabels(items, canvas, avoid = []) {
   const dots = items.map(({ x, y }) => [x - 6, y - 6, x + 6, y + 6]);
   const placed = [];
   return items.map((item, i) => {
@@ -88,6 +89,7 @@ export function placeMapLabels(items, canvas) {
       let cost = 0;
       if (box[0] < LABEL_EDGE || box[2] > canvas.width - LABEL_EDGE || box[1] < LABEL_EDGE || box[3] > canvas.height - LABEL_EDGE) cost += 1e6;
       for (const other of placed) cost += 4 * overlapArea(box, other);
+      for (const other of avoid) cost += 2 * overlapArea(box, other);
       dots.forEach((dot, j) => {
         if (j !== i) cost += overlapArea(box, dot);
       });
@@ -105,6 +107,11 @@ export function placeMapLabels(items, canvas) {
 // Ispod ove širine karte vide se samo nazivi izabranih mjesta: svih dvadeset ne
 // staje bez preklapanja, a ostala su u spisku ispod karte.
 const COMPACT_MAP_PX = 560;
+// Niska karta (položen telefon) ima istu razmjeru kao uska, ma koliko bila široka.
+const COMPACT_MAP_LOW_PX = 480;
+export function isCompactMap(width, height) {
+  return width < COMPACT_MAP_PX || height < COMPACT_MAP_LOW_PX;
+}
 const ATTRIBUTION =
   "Obris: Natural Earth (javno vlasništvo). Koordinate gradova: © OpenStreetMap contributors (ODbL). " +
   "Projekcija je ravnougaona, sa ispravkom po geografskoj širini.";
@@ -360,8 +367,36 @@ export async function mount(el, app) {
   }
 
   // ── Crtanje ───────────────────────────────────────────────────────────────
+  // Paralele i meridijani u prikazu: stepen i položaj na platnu.
+  function gridLines() {
+    const [west, north] = stage.toWorld(0, 0);
+    const [east, south] = stage.toWorld(stage.width, stage.height);
+    const k = Math.cos((projection.lat0 * Math.PI) / 180);
+    const lats = [];
+    for (let lat = Math.ceil((latMin + south) / GRID_DEG) * GRID_DEG; lat <= latMin + north; lat += GRID_DEG) {
+      lats.push({ deg: lat, at: stage.toScreen(0, lat - latMin)[1] });
+    }
+    const lons = [];
+    for (let lon = Math.ceil((lonMin + west / k) / GRID_DEG) * GRID_DEG; lon <= lonMin + east / k; lon += GRID_DEG) {
+      lons.push({ deg: lon, at: stage.toScreen((lon - lonMin) * k, 0)[0] });
+    }
+    return { lats, lons };
+  }
+
+  // Oznake stepeni uz lijevu i donju ivicu: tekst i tačka od koje se ispisuje.
+  function gridLabels({ lats, lons } = gridLines()) {
+    const out = [];
+    for (const { deg, at } of lats) {
+      if (at > 16 && at < stage.height - 30) out.push({ text: degrees(deg, "N"), x: 10, y: at - 6 });
+    }
+    for (const { deg, at } of lons) {
+      if (at > 40 && at < stage.width - 50) out.push({ text: degrees(deg, "E"), x: at + 6, y: stage.height - 18 });
+    }
+    return out;
+  }
+
   function placeLabels() {
-    const compact = stage.width < COMPACT_MAP_PX;
+    const compact = isCompactMap(stage.width, stage.height);
     mapBox.classList.toggle("is-compact", compact);
     const screens = world.map(([wx, wy]) => stage.toScreen(wx, wy));
     labelEls.forEach((label, i) => {
@@ -373,7 +408,9 @@ export async function mount(el, app) {
       const shown = [origin, ...[...stops].sort((a, b) => screens[a][1] - screens[b][1])];
       const sides = placeMapLabels(shown.map((i) => ({
         x: screens[i][0], y: screens[i][1], width: labelEls[i].offsetWidth, height: labelEls[i].offsetHeight, home: labelEls[i].dataset.home,
-      })), { width: stage.width, height: stage.height });
+      })), { width: stage.width, height: stage.height },
+      // Oznake stepeni su ispisane slovima od 10 px, oko 6 px po znaku.
+      gridLabels().map(({ text, x, y }) => [x, y - 10, x + text.length * 6.1, y + 2]));
       shown.forEach((i, k) => {
         labelEls[i].dataset.side = sides[k];
       });
@@ -393,37 +430,24 @@ export async function mount(el, app) {
     g.textAlign = "left";
     g.lineWidth = 1;
     g.setLineDash([]);
-    const [west, north] = stage.toWorld(0, 0);
-    const [east, south] = stage.toWorld(stage.width, stage.height);
-    const k = Math.cos((projection.lat0 * Math.PI) / 180);
-    const lats = [];
-    for (let lat = Math.ceil((latMin + south) / GRID_DEG) * GRID_DEG; lat <= latMin + north; lat += GRID_DEG) lats.push(lat);
-    const lons = [];
-    for (let lon = Math.ceil((lonMin + west / k) / GRID_DEG) * GRID_DEG; lon <= lonMin + east / k; lon += GRID_DEG) lons.push(lon);
+    const { lats, lons } = gridLines();
     g.globalAlpha = 0.55;
     g.strokeStyle = lineColor;
     g.beginPath();
-    for (const lat of lats) {
-      const y = Math.round(stage.toScreen(0, lat - latMin)[1]) + 0.5;
+    for (const { at } of lats) {
+      const y = Math.round(at) + 0.5;
       g.moveTo(0, y);
       g.lineTo(stage.width, y);
     }
-    for (const lon of lons) {
-      const x = Math.round(stage.toScreen((lon - lonMin) * k, 0)[0]) + 0.5;
+    for (const { at } of lons) {
+      const x = Math.round(at) + 0.5;
       g.moveTo(x, 0);
       g.lineTo(x, stage.height);
     }
     g.stroke();
     g.globalAlpha = 1;
     g.fillStyle = cssVar("--text-3", canvas);
-    for (const lat of lats) {
-      const y = stage.toScreen(0, lat - latMin)[1];
-      if (y > 16 && y < stage.height - 30) g.fillText(degrees(lat, "N"), 10, y - 6);
-    }
-    for (const lon of lons) {
-      const x = stage.toScreen((lon - lonMin) * k, 0)[0];
-      if (x > 40 && x < stage.width - 50) g.fillText(degrees(lon, "E"), x + 6, stage.height - 18);
-    }
+    for (const { text, x, y } of gridLabels({ lats, lons })) g.fillText(text, x, y);
   }
 
   function drawOutline() {
@@ -449,7 +473,7 @@ export async function mount(el, app) {
     const display = cssVar("--font-display", canvas) || "serif";
     const [sx, sy] = stage.toScreen(...projection.toXY(SEA.lat, SEA.lon));
     // Na uskoj karti natpis mora je manji i odmaknut od oznake paralele ispod sebe.
-    const compact = stage.width < COMPACT_MAP_PX;
+    const compact = isCompactMap(stage.width, stage.height);
     g.font = `italic 400 ${compact ? 15 : 18}px ${display}`;
     g.textAlign = "center";
     g.textBaseline = "middle";

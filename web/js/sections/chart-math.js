@@ -107,7 +107,9 @@ export function plotFor(kind, width = null) {
   const fitted = Number.isFinite(width) && width > 0;
   const narrow = fitted && width < NARROW_BELOW;
   if (kind === "quality") {
-    const right = narrow ? 12 : 176;
+    // Širina za ime i vrijednost uz kraj linije; u okviru tačne širine najduži par ne
+    // smije izaći iz kolone, pa je margina šira nego u dizajnu za računar.
+    const right = narrow ? 12 : fitted ? 200 : 176;
     const base = { left: 44, top: 12, width: 500, height: narrow ? 220 : 240, right, bottom: 46, narrow, fitted };
     return fitted ? { ...base, width: Math.max(120, width - base.left - right) } : base;
   }

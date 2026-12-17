@@ -65,3 +65,22 @@ test("compact_map_labels_avoid_each_other_and_the_edges", () => {
   // Usamljen grad zadržava stranu iz dizajna.
   assert.deepEqual(placeMapLabels([{ x: 180, y: 200, width: 60, height: 15, home: "top" }], canvas), ["top"]);
 });
+
+test("compact_map_labels_keep_off_the_graticule_labels", () => {
+  const canvas = { width: 360, height: 400 };
+  // Najzapadniji grad: naziv lijevo od tačke pao bi na oznaku paralele uz lijevu ivicu.
+  const item = { x: 80, y: 200, width: 60, height: 15, home: "left" };
+  assert.deepEqual(placeMapLabels([item], canvas), ["left"]);
+  assert.deepEqual(placeMapLabels([item], canvas, [[10, 190, 52, 204]]), ["right"]);
+});
+
+import { isCompactMap } from "../js/sections/map.js";
+
+test("map_is_compact_when_it_is_narrow_or_low", () => {
+  assert.equal(isCompactMap(760, 730), false); // računar
+  assert.equal(isCompactMap(600, 730), false); // 1280 px
+  assert.equal(isCompactMap(556, 647), true);
+  assert.equal(isCompactMap(330, 375), true); // telefon uspravno
+  // Položen telefon: karta je široka, ali niska, pa je razmjera ista kao na uskoj.
+  assert.equal(isCompactMap(607, 351), true);
+});
