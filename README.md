@@ -224,9 +224,11 @@ Kolonija mrava zaostaje na većim instancama jer osnovni Ant System sa 20 mrava 
 
 ## Korišćenje AI alata
 
-> NACRT: tekst odobrava autor prije objavljivanja.
->
-> U izradi ovog projekta korišćen je AI alat Claude Code (Anthropic). Alat je korišćen za razradu plana rada, pisanje i pregled koda, testova i dokumentacije. Izbor teme, obim algoritama, metodologiju mjerenja i konačan sadržaj odredio je i provjerio autor, koji odgovara za tačnost rada i može da objasni svaki njegov dio.
+U izradi ovog projekta korišćen je AI alat Claude Code (Anthropic). Alat je, po uputstvima autora, razradio plan rada i metodologiju mjerenja i napisao kod, testove, stranicu i dokumentaciju; komitovi u istoriji repozitorijuma nose njegov potpis. Autor je izabrao temu i obim algoritama, odobravao plan i dizajn stranice i odgovara za tačnost rada.
+
+## Licenca
+
+Kod i tekst napisani za ovaj projekat su pod licencom MIT (fajl `LICENSE`). Tuđi fajlovi zadržavaju svoje licence i nisu njome obuhvaćeni; spisak je u odjeljku „Tuđi kod i podaci” na kraju ovog dokumenta.
 
 ## Stranica
 
