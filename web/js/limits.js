@@ -7,7 +7,7 @@
 // ref       izmjereno vrijeme solve() na granici: Chrome 159, Apple M5 Pro, 16. 12. 2026.
 //           (benchmarks/browser/README.md); za grananje i ograničavanje medijana i
 //           najgori od 20 rasporeda
-import { formatDuration, formatInt, plural, routeCount } from "./format.js";
+import { digitCount, DURATION_BEYOND, durationIsBeyond, formatDuration, formatInt, plural, routeCount } from "./format.js";
 
 export const MAX_CITIES = 200;
 
@@ -119,6 +119,13 @@ export function estimateSeconds(algo, n) {
 
 const cities = (n) => `${formatInt(n)} ${plural(n, "grad", "grada", "gradova")}`;
 const bare = (seconds) => formatDuration(seconds).replace(/^oko /, "");
+// Broj sa više cifara od ovoga ne ispisuje se cio: kaže se koliko cifara ima, kao
+// na ljestvici u sekciji Problem. 24 cifre ima broj ruta za 25 gradova.
+const READABLE_DIGITS = 24;
+const digitsText = (big) => {
+  const digits = digitCount(big);
+  return `${formatInt(digits)} ${plural(digits, "cifrom", "cifre", "cifara")}`;
+};
 
 // Tekst za algoritam koji je isključen jer je gradova više od njegove granice.
 export function exclusionMessage(algo, title, n) {
@@ -131,20 +138,32 @@ export function exclusionMessage(algo, title, n) {
   if (algo === "brute_force") {
     const routes = routeCount(n);
     detail =
-      `Za ${cities(n)} morala bi provjeriti ${formatInt(routes)} ` +
-      `${plural(routes, "rutu", "rute", "ruta")}. ${where} bi to trajalo ${formatDuration(lo)}.`;
+      digitCount(routes) > READABLE_DIGITS
+        ? `Za ${cities(n)} ruta ima toliko da se njihov broj piše sa ${digitsText(routes)}. ` +
+          `${where} bi provjera trajala ${formatDuration(lo)}.`
+        : `Za ${cities(n)} morala bi provjeriti ${formatInt(routes)} ` +
+          `${plural(routes, "rutu", "rute", "ruta")}. ${where} bi to trajalo ${formatDuration(lo)}.`;
   } else if (algo === "held_karp") {
     const cells = BigInt(n) * 2n ** BigInt(n);
     detail =
-      `Za ${cities(n)} tabela ima ${formatInt(cells)} ${plural(cells, "polje", "polja", "polja")}. ` +
+      (digitCount(cells) > READABLE_DIGITS
+        ? `Za ${cities(n)} tabela ima toliko polja da se njihov broj piše sa ${digitsText(cells)}. `
+        : `Za ${cities(n)} tabela ima ${formatInt(cells)} ${plural(cells, "polje", "polja", "polja")}. `) +
       `${where} bi računanje trajalo ${formatDuration(lo)}.`;
   } else if (algo === "branch_and_bound") {
-    detail =
-      `Vrijeme jako zavisi od rasporeda gradova: za ${cities(n)}${slow ? " na ovom uređaju" : ""} između ${bare(lo)} i ${bare(hi)}.`;
+    const here = `za ${cities(n)}${slow ? " na ovom uređaju" : ""}`;
+    let span = `između ${bare(lo)} i ${bare(hi)}`;
+    if (durationIsBeyond(lo)) span = DURATION_BEYOND;
+    else if (durationIsBeyond(hi)) span = `najmanje ${bare(lo)}`;
+    detail = `Vrijeme jako zavisi od rasporeda gradova: ${here} ${span}.`;
   } else {
-    detail =
-      `Za ${cities(n)} računanje bi${slow ? " na ovom uređaju" : ""} trajalo ${formatDuration(lo)}, ` +
-      "a prikaz koraka ne bi bio čitljiv.";
+    // Mravi iznad svoje granice iz tabele: prikaz više nije čitljiv. Inače je granicu
+    // spustila brzina uređaja, pa je razlog samo trajanje.
+    const reason =
+      n > LIMITS[algo].max && algo === "ant_colony"
+        ? "a prikaz koraka ne bi bio čitljiv."
+        : `a granica je ${DEVICE_BUDGET_S} sekundi po pokretanju.`;
+    detail = `Za ${cities(n)} računanje bi${slow ? " na ovom uređaju" : ""} trajalo ${formatDuration(lo)}, ${reason}`;
   }
   return {
     title: `${max < LIMITS[algo].max ? "Granica na ovom uređaju" : "Granica"}: ${title}, najviše ${cities(max)}.`,

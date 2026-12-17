@@ -180,3 +180,55 @@ test("calibration_turns_a_measured_time_into_the_factor", () => {
   assert.equal(noteCalibration(undefined), 4);
   resetDeviceFactor();
 });
+
+test("messages_for_many_cities_stay_short_and_readable", () => {
+  resetDeviceFactor();
+  const brute = exclusionMessage("brute_force", "Gruba sila", 63);
+  assert.equal(
+    brute.detail,
+    "Za 63 grada ruta ima toliko da se njihov broj piše sa 86 cifara. U browseru bi provjera trajala duže od hiljadu milijardi godina.",
+  );
+  const heldKarp = exclusionMessage("held_karp", "Held-Karp", 200);
+  assert.equal(
+    heldKarp.detail,
+    "Za 200 gradova tabela ima toliko polja da se njihov broj piše sa 63 cifre. U browseru bi računanje trajalo duže od hiljadu milijardi godina.",
+  );
+  const bnb = exclusionMessage("branch_and_bound", "Grananje i ograničavanje", 200);
+  assert.equal(bnb.detail, "Vrijeme jako zavisi od rasporeda gradova: za 200 gradova duže od hiljadu milijardi godina.");
+  // Donja procjena još staje u čitljiv broj, gornja ne.
+  assert.match(exclusionMessage("branch_and_bound", "Grananje i ograničavanje", 55).detail, /za 55 gradova najmanje \d[\d\u00a0]* godina\.$/);
+  for (const n of [26, 40, 63, 120, 200]) {
+    for (const algo of ["brute_force", "held_karp", "branch_and_bound"]) {
+      const { detail } = exclusionMessage(algo, algo, n);
+      assert.ok(detail.length < 170, `${algo} ${n}: ${detail.length}`);
+      // Najviše 24 cifre u jednom broju (toliko ima broj ruta za 25 gradova).
+      assert.ok(!/\d(\u00a0\d{3}){8,}/.test(detail), `${algo} ${n}: ${detail}`);
+    }
+  }
+  // Početno stanje stranice (24 grada) ostaje kako je bilo.
+  assert.equal(
+    exclusionMessage("brute_force", "Gruba sila", 24).detail,
+    `Za 24 grada morala bi provjeriti 12${NBSP}926${NBSP}008${NBSP}369${NBSP}442${NBSP}488${NBSP}320${NBSP}000 ruta. U browseru bi to trajalo oko 350${NBSP}000${NBSP}000 godina.`,
+  );
+});
+
+test("device_limit_on_a_fast_algorithm_is_explained_by_time", () => {
+  setDeviceFactor(20);
+  try {
+    const annealing = exclusionMessage("simulated_annealing", "Simulirano kaljenje", 200);
+    assert.equal(annealing.title, "Granica na ovom uređaju: Simulirano kaljenje, najviše 170 gradova.");
+    assert.equal(
+      annealing.detail,
+      `Za 200 gradova računanje bi na ovom uređaju trajalo oko 14 sekundi, a granica je ${DEVICE_BUDGET_S} sekundi po pokretanju.`,
+    );
+    // Mravi iznad 60 gradova: razlog je i dalje čitljivost prikaza.
+    assert.match(exclusionMessage("ant_colony", "Kolonija mrava", 63).detail, /a prikaz koraka ne bi bio čitljiv\.$/);
+    setDeviceFactor(100);
+    assert.equal(
+      exclusionMessage("ant_colony", "Kolonija mrava", 40).detail,
+      `Za 40 gradova računanje bi na ovom uređaju trajalo oko 13 sekundi, a granica je ${DEVICE_BUDGET_S} sekundi po pokretanju.`,
+    );
+  } finally {
+    resetDeviceFactor();
+  }
+});

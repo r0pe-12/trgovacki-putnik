@@ -84,3 +84,13 @@ test("formatDuration", () => {
   assert.equal(formatDuration(6.08e10), `oko 1${NBSP}900 godina`);
   assert.equal(formatDuration(3600 * 24 * 365.25 * 2), "oko 2 godine");
 });
+
+test("huge_durations_are_capped_in_words_instead_of_printing_noise_digits", () => {
+  const year = 365.25 * 86400;
+  assert.equal(formatDuration(3.5e8 * year), `oko 350${NBSP}000${NBSP}000 godina`);
+  assert.equal(formatDuration(9.9e11 * year), `oko 990${NBSP}000${NBSP}000${NBSP}000 godina`);
+  // Od hiljadu milijardi godina broj više ništa ne govori, a cifre bi bile šum računanja.
+  assert.equal(formatDuration(1e12 * year), "duže od hiljadu milijardi godina");
+  assert.equal(formatDuration(1.1e75 * year), "duže od hiljadu milijardi godina");
+  assert.equal(formatDuration(1.7e300 * year), "duže od hiljadu milijardi godina");
+});

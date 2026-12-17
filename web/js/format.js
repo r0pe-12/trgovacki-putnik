@@ -61,10 +61,20 @@ const UNITS = [
   { upTo: Infinity, size: SECONDS_PER_YEAR, forms: ["godine", "godine", "godina"] },
 ];
 
+// Od ovoliko godina trajanje se više ne ispisuje brojem: niko ga ne čita, a cifre
+// iza prvih petnaest su šum računanja sa pokretnim zarezom.
+const YEARS_CAP = 1e12;
+export const DURATION_BEYOND = "duže od hiljadu milijardi godina";
+
+export function durationIsBeyond(seconds) {
+  return !(seconds < YEARS_CAP * SECONDS_PER_YEAR - 0.5 * SECONDS_PER_YEAR);
+}
+
 // Približno trajanje riječima; veliki brojevi se svode na dvije značajne cifre.
 export function formatDuration(seconds) {
   if (!Number.isFinite(seconds)) return "neizmjerno dugo";
   if (seconds < 1) return "manje od sekunde";
+  if (durationIsBeyond(seconds)) return DURATION_BEYOND;
   const unit = UNITS.find((candidate) => seconds < candidate.upTo);
   let amount = Math.max(1, Math.round(seconds / unit.size));
   if (amount >= 100) {
