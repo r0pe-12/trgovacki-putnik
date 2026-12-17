@@ -1,0 +1,9 @@
+Trgovački putnik
+Copyright (c) 2026 Petar Simonović
+
+The MIT license in the LICENSE file covers the code and text written for this project. Third-party
+files keep their own licenses and are not covered by it: Pyodide (MPL-2.0),
+GSAP (Standard "No Charge" GSAP License), the Fraunces and IBM Plex fonts
+(SIL OFL 1.1), Lucide icons (ISC), Natural Earth data (public domain) and
+OpenStreetMap data (ODbL 1.0). See the "Tuđi kod i podaci" section of
+README.md for where each license is stored.
