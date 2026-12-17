@@ -191,3 +191,23 @@ test("nearest_index_picks_the_closest_mark", () => {
   assert.equal(nearestIndex([10, 40, 90], 500), 2);
   assert.equal(nearestIndex([], 5), -1);
 });
+
+// ── Isključeni učesnici i brzina uređaja ─────────────────────────────────────
+import { resetDeviceFactor, setDeviceFactor } from "../js/limits.js";
+import { laneOff } from "../js/sections/race.js";
+
+test("race_exclusion_follows_the_device_limit_at_the_time_it_is_asked", () => {
+  const info = { name: "brute_force", title: "Gruba sila" };
+  assert.equal(laneOff(info, true, 0), null);
+  assert.equal(laneOff(info, true, 11), null);
+  assert.match(laneOff(info, true, 24).title, /^Granica: Gruba sila, najviše 11 gradova/);
+  // Brzina uređaja stiže tek kad se Python učita: poruka sastavljena prije toga ne važi.
+  setDeviceFactor(20);
+  try {
+    assert.match(laneOff(info, true, 11).title, /^Granica na ovom uređaju: Gruba sila, najviše 10 gradova/);
+    assert.equal(laneOff(info, true, 10), null);
+  } finally {
+    resetDeviceFactor();
+  }
+  assert.equal(laneOff(info, false, 5).title, "Prikaz koraka još nije dodat.");
+});

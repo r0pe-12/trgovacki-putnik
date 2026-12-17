@@ -113,6 +113,14 @@ function decadeLabel(exp) {
 const citiesText = (n) => `${formatInt(n)} ${plural(n, "grad", "grada", "gradova")}`;
 const speedText = (speed) => `${formatNum(speed, Number.isInteger(speed) ? 0 : 2)}×`;
 
+// Zašto učesnik ne trči sa n gradova (null kad trči). Granica zavisi od brzine uređaja,
+// koja se sazna tek kad se Python učita, pa se pita ponovo kad motor javi da je spreman.
+export function laneOff(info, hasModule, n) {
+  if (n > 0 && !canRun(info.name, n)) return exclusionMessage(info.name, info.title, n);
+  if (!hasModule) return { title: "Prikaz koraka još nije dodat.", detail: "", hint: "" };
+  return null;
+}
+
 export async function mount(el, app) {
   const { engine, store, registry, motion } = app;
   const body = el.querySelector(".section-body") ?? el;
@@ -389,11 +397,7 @@ export async function mount(el, app) {
     clock.reset();
     for (const lane of lanes) {
       lane.stage.setPoints(points, labels);
-      if (points.length > 0 && !canRun(lane.info.name, points.length)) {
-        lane.off = exclusionMessage(lane.info.name, lane.info.title, points.length);
-      } else if (!lane.module) {
-        lane.off = { title: "Prikaz koraka još nije dodat.", detail: "", hint: "" };
-      }
+      lane.off = laneOff(lane.info, Boolean(lane.module), points.length);
     }
     renderAll();
   }
@@ -631,6 +635,9 @@ export async function mount(el, app) {
     // Motor se ponovo učitava i tokom naše pripreme (prekid poslije 20 s); tada se ne poništava.
     if (state !== "ready" && (status === "running" || status === "paused")) {
       reset("Trka je prekinuta jer se Python ponovo učitava. Pokreni je ponovo.");
+    } else if (state === "ready" && status === "idle") {
+      // Sa motorom stiže i izmjerena brzina uređaja: granice se čitaju ponovo.
+      reset(problem);
     } else renderControls();
   });
 

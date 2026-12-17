@@ -66,6 +66,10 @@ export function initNav() {
   };
   window.addEventListener("scroll", schedule, { passive: true });
   window.addEventListener("resize", schedule);
+  // Sekcije dobijaju sadržaj poslije učitavanja: visina se mijenja bez skrolovanja,
+  // pa bi natpis ostao na sekciji koja je bila u prikazu dok su bile prazne.
+  const main = document.querySelector("main");
+  if (main && typeof ResizeObserver !== "undefined") new ResizeObserver(schedule).observe(main);
   update();
 
   if (!toggle || !menu) return;
