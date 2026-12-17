@@ -2,7 +2,9 @@
 
 import { loadContent } from "./content.js";
 import { createEngine } from "./engine/bridge.js";
+import { noteCalibration, setDeviceFactor } from "./limits.js";
 import { motion } from "./motion.js";
+import { initNav } from "./nav.js";
 import * as charts from "./sections/charts.js";
 import * as intro from "./sections/intro.js";
 import * as lab from "./sections/lab.js";
@@ -36,40 +38,9 @@ function pageLoaded() {
   return new Promise((resolve) => window.addEventListener("load", resolve, { once: true }));
 }
 
-// Veza u zaglavlju za sekciju koja je trenutno u prikazu dobija boju teksta.
-function trackActiveSection() {
-  const links = new Map(
-    [...document.querySelectorAll(".site-nav a[href^='#']")].map((a) => [a.hash.slice(1), a]),
-  );
-  const sections = [...document.querySelectorAll("main > section[id]")];
-  let scheduled = false;
-  const update = () => {
-    scheduled = false;
-    const line = 56 + window.innerHeight * 0.35;
-    let active = null;
-    for (const section of sections) {
-      if (section.getBoundingClientRect().top <= line) active = section.id;
-    }
-    for (const [id, link] of links) {
-      const on = id === active;
-      link.classList.toggle("is-active", on);
-      if (on) link.setAttribute("aria-current", "true");
-      else link.removeAttribute("aria-current");
-    }
-  };
-  const schedule = () => {
-    if (scheduled) return;
-    scheduled = true;
-    requestAnimationFrame(update);
-  };
-  window.addEventListener("scroll", schedule, { passive: true });
-  window.addEventListener("resize", schedule);
-  update();
-}
-
 async function boot() {
   initTheme();
-  trackActiveSection();
+  initNav();
 
   const app = { engine: null, store: createStore(), registry: null, content: null, motion };
 
@@ -87,7 +58,17 @@ async function boot() {
   // Motor se pravi tek poslije load, da uvod i fontovi krenu prije Pythona.
   await pageLoaded();
   try {
-    app.engine = createEngine({ workerUrl: new URL("./engine/worker.js", import.meta.url) });
+    // Brzina uređaja: nit izmjeri mali zadatak čim se Python učita, a granice broja
+    // gradova se prilagode prije nego što sekcije saznaju da je motor spreman.
+    // ?uredjaj=6 zadaje faktor ručno (provjera granica sporog telefona na računaru).
+    const forced = Number(new URLSearchParams(location.search).get("uredjaj"));
+    app.engine = createEngine({
+      workerUrl: new URL("./engine/worker.js", import.meta.url),
+      onReady(info) {
+        if (forced > 0) setDeviceFactor(forced);
+        else noteCalibration(info.calibrationMs);
+      },
+    });
   } catch (error) {
     console.error("motor se nije pokrenuo", error);
   }

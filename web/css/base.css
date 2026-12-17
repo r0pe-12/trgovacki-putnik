@@ -1,4 +1,4 @@
-/* Reset, tijelo, veze, fokus, traka za uske prozore. */
+/* Reset, tijelo, veze, fokus. */
 
 *,
 *::before,
@@ -20,7 +20,6 @@ html {
 
 body {
   margin: 0;
-  min-width: 1280px;
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-sans);
@@ -121,24 +120,4 @@ a:hover {
     background-color var(--t-theme),
     color var(--t-theme),
     border-color var(--t-theme) !important;
-}
-
-/* Traka za prozore uže od 1280 px. */
-.narrow-note {
-  display: none;
-  position: sticky;
-  left: 0;
-  width: 100vw;
-  padding: var(--s-2) var(--s-4);
-  background: var(--surface-2);
-  border-bottom: 1px solid var(--line);
-  color: var(--text);
-  font-size: 13px;
-  text-align: center;
-}
-
-@media (max-width: 1279px) {
-  .narrow-note {
-    display: block;
-  }
 }

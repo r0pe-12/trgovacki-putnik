@@ -725,7 +725,8 @@
   width: 100%;
   height: 100%;
   cursor: crosshair;
-  touch-action: none;
+  /* Uspravno prevlačenje po praznom platnu skroluje stranicu; dodir na grad ga vuče (lab.js). */
+  touch-action: pan-y;
 }
 /* Tabela Held-Karpa drži svoju širinu (368 px), platno uzima ostatak: 468 px na
    punoj širini, manje na 1280 px, gdje bi inače tabela ostala bez kolona. */

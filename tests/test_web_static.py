@@ -182,3 +182,22 @@ def test_repo_url_only_in_config():
         )
         if url:
             assert url not in text, f"{path.relative_to(ROOT)}: adresa repozitorija van config.js"
+
+
+def test_page_is_responsive():
+    html = (WEB / "index.html").read_text(encoding="utf-8")
+    viewport = re.search(r'<meta name="viewport" content="([^"]*)"', html)
+    assert viewport, "index.html nema viewport meta"
+    parts = {part.strip() for part in viewport.group(1).split(",")}
+    assert {"width=device-width", "initial-scale=1", "viewport-fit=cover"} <= parts, parts
+    # Zumiranje ostaje dozvoljeno (pristupačnost).
+    assert not any(p.startswith(("user-scalable", "maximum-scale")) for p in parts), parts
+    assert "narrow-note" not in html, "traka „pravljena za 1280 px” više ne treba"
+    assert 'class="menu-toggle"' in html and 'aria-controls="site-menu"' in html
+    css = "\n".join(p.read_text(encoding="utf-8") for p in sorted((WEB / "css").glob("*.css")))
+    assert not re.search(r"body\s*\{[^}]*min-width:\s*1280px", css), "tijelo ne smije imati najmanju širinu"
+    assert "env(safe-area-inset-left" in css and "env(safe-area-inset-bottom" in css
+    # Raspored za računar ostaje netaknut: sva pravila za uže ekrane su u responsive.css.
+    assert '<link rel="stylesheet" href="css/responsive.css"' in html
+    responsive = (WEB / "css" / "responsive.css").read_text(encoding="utf-8")
+    assert "@media (max-width: 1279px)" in responsive

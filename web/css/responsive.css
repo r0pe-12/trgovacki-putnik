@@ -1,0 +1,1245 @@
+/* Uži ekrani: telefon i tablet.
+   Raspored za računar (1280 px i više) zadaju ostali fajlovi i ovdje se ne mijenja:
+   sve ispod važi ispod te širine, osim prvog odjeljka sa elementima koji na
+   računaru nemaju ulogu.
+
+   Stepenice:   < 1280   tablet položeno: jedna kolona sadržaja, platno pune širine
+                < 1024   tablet uspravno i telefon položeno: uvod i kraj se slažu
+                < 768    telefon: meni u zaglavlju, sve u jednoj koloni
+   Visina:      platna ne prelaze vidljivi dio prozora (svh), da se uz njih vide kontrole. */
+
+/* ── Elementi kojih na računaru nema ─────────────────────────────────────── */
+.menu-toggle,
+.site-nav .nav-menu-only,
+.lab-algo-pick {
+  display: none;
+}
+.site-menu {
+  display: contents;
+}
+
+/* Dodir: bez čekanja na dvostruki dodir i bez sive podloge pri dodiru. */
+a,
+button,
+select,
+input,
+.chip,
+.chart-table tbody tr,
+.race-scale-marks {
+  touch-action: manipulation;
+}
+canvas,
+.chart,
+.race-scale-marks {
+  -webkit-tap-highlight-color: transparent;
+}
+/* Prst po grafikonu vodoravno pomjera ispis vrijednosti, uspravno skroluje stranicu. */
+.chart {
+  touch-action: pan-y;
+}
+.race-scale-marks {
+  cursor: pointer;
+}
+.race-mark.is-picked {
+  outline: 1px solid var(--text);
+  outline-offset: 3px;
+}
+
+/* Legenda i objašnjenja koja na uskom grafikonu stoje ispod njega (charts.js). */
+.chart-notes,
+.chart-legend {
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--s-3);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+.chart-notes {
+  gap: var(--s-1);
+}
+.chart-notes strong {
+  font-weight: 600;
+  color: var(--text);
+}
+.chart-legend-title {
+  margin-top: var(--s-4);
+}
+.chart-legend {
+  margin-top: var(--s-2);
+}
+.chart-legend li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line-soft);
+  color: var(--text);
+}
+.chart-legend .name {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.chart-legend .num {
+  color: var(--text-2);
+}
+
+/* ══ Ispod 1280 px ═════════════════════════════════════════════════════════ */
+@media (max-width: 1279px) {
+  :root {
+    --page-pad: 32px;
+    /* Sigurne zone: sadržaj ne ulazi pod izrez ekrana ni pod zaobljene uglove. */
+    --pad-l: max(var(--page-pad), env(safe-area-inset-left, 0px));
+    --pad-r: max(var(--page-pad), env(safe-area-inset-right, 0px));
+    --view-h: 100vh;
+  }
+  @supports (height: 100svh) {
+    :root {
+      --view-h: 100svh;
+    }
+  }
+
+  /* Dug broj (razmaci među hiljadama se ne lome) prelazi u novi red umjesto da izađe iz panela. */
+  .lab-what,
+  .race-off,
+  .map-message,
+  .problem-note {
+    overflow-wrap: anywhere;
+  }
+
+  /* Mete za dodir: bar 44 px. */
+  .btn-primary,
+  .btn-secondary {
+    height: 44px;
+  }
+  .btn-icon {
+    width: 44px;
+    height: 44px;
+  }
+  .chip {
+    min-height: 44px;
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+  .segment > button,
+  .segment > .segment-item {
+    min-height: 42px; /* sa ivicom segmenta 44 */
+  }
+  .select {
+    height: 44px;
+  }
+  .slider input[type="range"] {
+    height: 44px;
+  }
+  .slider input[type="range"]::-webkit-slider-thumb {
+    width: 18px;
+    height: 18px;
+    margin-top: -8px;
+  }
+  .slider input[type="range"]::-moz-range-thumb {
+    width: 18px;
+    height: 18px;
+  }
+
+  /* Zaglavlje i podnožje */
+  .site-header {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: var(--s-6);
+    padding: 0 var(--pad-r) 0 var(--pad-l);
+  }
+  .site-nav {
+    justify-content: center;
+    gap: 22px;
+  }
+  .site-nav a {
+    padding: 13px 0;
+  }
+  .theme-switch {
+    height: 44px;
+  }
+  .theme-switch > button {
+    padding: 0 12px;
+  }
+  .site-footer {
+    padding: 0 var(--pad-r) 0 var(--pad-l);
+  }
+
+  /* Sekcija */
+  .section {
+    padding: 48px var(--pad-r) 56px var(--pad-l);
+  }
+  .section--full {
+    padding: 0;
+  }
+  .section--full > .section-head {
+    left: var(--pad-l);
+    right: var(--pad-r);
+  }
+  .section-title {
+    font-size: 40px;
+  }
+
+  /* Uvod i kraj: isti raspored kao na računaru, u manjoj visini. */
+  .cartouche {
+    left: var(--pad-l);
+  }
+  .route-readout {
+    right: var(--pad-r);
+  }
+  #uvod > .section-body,
+  .hero {
+    min-height: clamp(640px, calc(var(--view-h) - 56px), 900px);
+  }
+  .hero-card {
+    bottom: 48px;
+    max-width: calc(100% - var(--pad-l) - var(--pad-r) - 312px - var(--s-6));
+    padding: 32px;
+  }
+  .hero-title {
+    font-size: min(100px, 6.2vw);
+  }
+  #kraj > .section-body,
+  .outro-stage {
+    min-height: 640px;
+  }
+  .outro-lit {
+    padding: var(--s-8) var(--pad-r) 56px var(--pad-l);
+  }
+
+  /* Problem */
+  .problem-top {
+    grid-template-columns: 420px minmax(0, 1fr);
+    gap: var(--s-12);
+  }
+  .problem-slider {
+    flex-wrap: wrap;
+    gap: 0 var(--s-8);
+  }
+  .problem-apps-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  /* Naslov treće kolone ljestvice ide u dva reda, da tabela ne izađe iz kolone. */
+  .ladder th {
+    white-space: normal;
+  }
+
+  /* Laboratorija: platno pune širine, ispod njega paneli. */
+  .lab-toolbar {
+    flex-wrap: wrap;
+    row-gap: var(--s-2);
+  }
+  .lab-algos {
+    justify-content: flex-start;
+    gap: 14px 28px;
+  }
+  .lab-chips {
+    flex-wrap: wrap;
+  }
+  .lab-work {
+    --lab-stage-h: min(clamp(320px, 56vw, 540px), max(230px, calc(var(--view-h) - 56px - 72px)));
+    --lab-controls-h: 60px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s-3);
+  }
+  /* Kontrole ostaju pri ruci dok se gleda platno: lijepe se za dno prozora sve dok
+     ne dođu na svoje mjesto ispod platna. */
+  .lab-controls {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    height: auto;
+    min-height: var(--lab-controls-h);
+    margin: 0 calc(-1 * var(--pad-r)) 0 calc(-1 * var(--pad-l));
+    padding: 8px var(--pad-r) calc(8px + env(safe-area-inset-bottom, 0px)) var(--pad-l);
+    background: var(--bg);
+    border-top: 1px solid transparent;
+  }
+  .lab-controls.is-stuck {
+    border-top-color: var(--line);
+  }
+  .lab-side {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      "what code"
+      "settings code";
+    align-items: stretch;
+    height: auto;
+  }
+  .lab-what {
+    grid-area: what;
+  }
+  .lab-code-panel {
+    grid-area: code;
+  }
+  .lab-settings {
+    grid-area: settings;
+  }
+  .lab-setting .slider {
+    flex: 1;
+    justify-content: flex-end;
+    min-width: 0;
+  }
+
+  /* Trka: broj i dugmad u prvom redu, skala ispod preko cijele širine. */
+  .race-meter {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "count controls"
+      "scale scale";
+    gap: var(--s-6);
+  }
+  .race-count {
+    grid-area: count;
+  }
+  .race-controls {
+    grid-area: controls;
+  }
+  .race-scale {
+    grid-area: scale;
+  }
+  .race-scale-note {
+    min-height: 0;
+  }
+  /* Posljednji natpis skale ostaje u panelu. */
+  .race-tick:last-child {
+    transform: translateX(-100%);
+  }
+  .race-tick:last-child::before {
+    left: 100%;
+    margin-left: -1px;
+  }
+  .race-status {
+    flex: none;
+    white-space: nowrap;
+  }
+  .race-grid {
+    gap: var(--s-3);
+  }
+  .race-scale-marks {
+    height: 44px;
+  }
+  .race-mark {
+    top: 16px;
+  }
+  .race-mark[data-row="1"] {
+    top: 30px;
+  }
+  .race-table th.num,
+  .race-table td.num {
+    width: 140px;
+  }
+
+  /* Mjerenja: grafikon preko cijele širine, tabele ispod njega. */
+  .charts-top,
+  .charts-bottom {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .charts-side {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--s-6) var(--s-8);
+    align-items: start;
+  }
+  .charts-side .chart-note {
+    grid-column: 1 / -1;
+    margin-top: 0;
+  }
+  .chart-table .name {
+    white-space: normal;
+  }
+
+  /* Mapa: karta ostaje u prikazu dok se bira u koloni pored nje. */
+  .map-work {
+    grid-template-columns: minmax(0, 1fr) 380px;
+    gap: var(--s-6);
+  }
+  .map-canvas {
+    position: sticky;
+    top: 72px;
+  }
+  .map-canvas canvas {
+    height: auto;
+    aspect-ratio: 0.86;
+    max-height: min(730px, calc(var(--view-h) - 88px));
+  }
+}
+
+/* Grafikon odstupanja se između 1024 i 1279 px skalira sa kolonom; ne treba da
+   naraste preko mjere u kojoj su mu slova kao u ostatku stranice. */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .charts-bottom .chart-plot {
+    max-width: 760px;
+  }
+}
+
+/* ══ Ispod 1024 px ═════════════════════════════════════════════════════════ */
+@media (max-width: 1023px) {
+  :root {
+    --page-pad: 24px;
+  }
+  .section-title {
+    font-size: 36px;
+  }
+
+  /* Zaglavlje: prekidač teme samo sa ikonama. */
+  .site-header {
+    column-gap: var(--s-4);
+  }
+  .site-nav {
+    gap: 16px;
+  }
+  .theme-name {
+    display: none;
+  }
+  .theme-switch > button {
+    justify-content: center;
+    width: 42px;
+    padding: 0;
+  }
+  .theme-switch .icon {
+    width: 16px;
+    height: 16px;
+  }
+
+  /* Uvod i kraj se slažu: platno sa rutom je traka, kartuša i očitavanje ispod nje. */
+  #uvod > .section-body,
+  #kraj > .section-body,
+  .hero,
+  .outro-stage {
+    min-height: 0;
+  }
+  .hero {
+    display: flex;
+    flex-direction: column;
+  }
+  .route-canvas {
+    position: relative;
+    inset: auto;
+    flex: none;
+    height: clamp(200px, calc(var(--view-h) * 0.42), 400px);
+  }
+  .hero-inner {
+    position: static;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 272px;
+    align-items: start;
+    gap: var(--s-3);
+    max-width: none;
+    padding: 0 var(--pad-r) var(--s-8) var(--pad-l);
+  }
+  .cartouche,
+  .route-readout {
+    position: static;
+  }
+  .hero-card {
+    width: auto;
+    max-width: none;
+    padding: 28px;
+  }
+  .hero-title {
+    font-size: clamp(44px, 7.2vw, 68px);
+    letter-spacing: -1.5px;
+  }
+  .route-readout {
+    width: auto;
+  }
+  /* Kraj: tekst, pa ruta, pa očitavanje. */
+  .outro-stage .hero-inner {
+    display: contents;
+  }
+  .outro-card {
+    order: 1;
+    width: auto;
+    margin: 48px var(--pad-r) 0 var(--pad-l);
+    padding: 0;
+  }
+  .outro-title {
+    margin-right: 0;
+    font-size: 40px;
+  }
+  .outro-stage .route-canvas {
+    order: 2;
+    height: clamp(220px, 46vw, 380px);
+  }
+  .outro-stage .route-readout {
+    order: 3;
+    align-self: flex-end;
+    width: 272px;
+    margin: 0 var(--pad-r) 0 var(--pad-l);
+  }
+  .outro-lit .source-list {
+    max-width: none;
+  }
+
+  /* Problem: tekst, pa brojač. */
+  .problem-top {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 40px;
+  }
+  .problem-apps-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* Laboratorija */
+  .lab-hint {
+    order: 4;
+    flex-basis: 100%;
+  }
+  /* Tabela Held-Karpa ide ispod platna, ne pored njega. */
+  .lab-stage {
+    flex-direction: column;
+    height: auto;
+  }
+  .lab-canvas,
+  .lab-stage.is-split .lab-canvas {
+    flex: none;
+    height: var(--lab-stage-h);
+  }
+  .lab-stage.is-split .lab-canvas {
+    height: max(230px, calc(var(--lab-stage-h) * 0.72));
+  }
+  .lab-aside {
+    width: auto;
+    height: 300px;
+  }
+  .lab-purpose-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s-6);
+  }
+  .lab-purpose {
+    min-height: 0;
+  }
+  .lab-structures {
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: var(--s-6);
+  }
+
+  /* Trka */
+  .race-meter {
+    padding: 20px;
+  }
+  .race-table th.num,
+  .race-table td.num {
+    width: 120px;
+  }
+
+  /* Mapa */
+  .map-work {
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 42%);
+  }
+  .map-legs {
+    grid-auto-flow: row;
+    grid-template-rows: none;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Uska karta: nazive imaju samo polazište i izabrana mjesta (map.js). */
+.map-canvas.is-compact .map-label:not(.is-selected):not(.is-origin) {
+  display: none;
+}
+.map-canvas.is-compact .map-label.is-selected,
+.map-canvas.is-compact .map-label.is-origin {
+  font-size: 12px;
+  /* Obris boje kopna, da linija rute ne presiječe slova. */
+  text-shadow:
+    0 0 2px var(--surface-2),
+    0 0 2px var(--surface-2),
+    0 0 4px var(--surface-2);
+}
+.map-canvas.is-compact .map-label[data-side="left"],
+.map-canvas.is-compact .map-label.is-origin[data-side="left"] {
+  transform: translate(calc(-100% - 10px), -50%);
+}
+.map-canvas.is-compact .map-label[data-side="right"],
+.map-canvas.is-compact .map-label.is-origin[data-side="right"] {
+  transform: translate(10px, -50%);
+}
+.map-canvas.is-compact .map-label[data-side="top"],
+.map-canvas.is-compact .map-label.is-origin[data-side="top"] {
+  transform: translate(-50%, calc(-100% - 8px));
+}
+.map-canvas.is-compact .map-label[data-side="bottom"],
+.map-canvas.is-compact .map-label.is-origin[data-side="bottom"] {
+  transform: translate(-50%, 8px);
+}
+
+/* ══ Ispod 768 px: telefon ═════════════════════════════════════════════════ */
+@media (max-width: 767px) {
+  :root {
+    --page-pad: 16px;
+  }
+  .section {
+    padding-top: 40px;
+    padding-bottom: 48px;
+  }
+  .section-body {
+    margin-top: var(--s-6);
+  }
+  .section-title {
+    font-size: 30px;
+    letter-spacing: -0.4px;
+    line-height: 1.1;
+  }
+  .panel {
+    padding: 14px;
+  }
+  .table th,
+  .table td {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+  .notice {
+    flex-wrap: wrap;
+  }
+
+  /* Zaglavlje: dugme pokazuje sekciju u prikazu i otvara spisak sekcija sa temom. */
+  .site-header {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .menu-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s-2);
+    height: 44px;
+    padding: 0 10px 0 12px;
+    background: transparent;
+    border: 1px solid var(--line);
+    border-radius: var(--r-sm);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .menu-toggle .menu-no {
+    font-size: 11px;
+    color: var(--text-3);
+  }
+  .menu-toggle .icon {
+    color: var(--text-2);
+    transition: transform 150ms ease-out;
+  }
+  .is-menu-open .menu-toggle {
+    background: var(--surface-2);
+    border-color: var(--text);
+  }
+  .is-menu-open .menu-toggle .icon {
+    transform: rotate(180deg);
+  }
+  .site-menu {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    display: none;
+    flex-direction: column;
+    gap: var(--s-4);
+    max-height: calc(var(--view-h) - 56px);
+    padding: var(--s-1) var(--pad-r) var(--s-4) var(--pad-l);
+    overflow-y: auto;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+  }
+  .is-menu-open .site-menu {
+    display: flex;
+  }
+  /* Stranica iza otvorenog menija je prigušena; dodir na nju zatvara meni. */
+  .site-header.is-menu-open::after {
+    content: "";
+    position: fixed;
+    inset: 56px 0 0;
+    z-index: -1;
+    background: var(--bg);
+    opacity: 0.72;
+  }
+  .site-nav {
+    flex-direction: column;
+    gap: 0;
+  }
+  .site-nav a,
+  .site-nav .nav-menu-only {
+    display: flex;
+    align-items: center;
+    gap: var(--s-4);
+    min-height: 48px;
+    padding: 0;
+    border-bottom: 1px solid var(--line-soft);
+    font-size: 16px;
+  }
+  .site-nav a .nav-no {
+    font-size: 12px;
+  }
+  .site-nav a.is-active::after {
+    content: "";
+    width: 8px;
+    height: 8px;
+    margin-left: auto;
+    background: var(--g-local);
+  }
+  .theme-switch {
+    display: flex;
+    justify-self: stretch;
+  }
+  .theme-switch > button {
+    flex: 1;
+    width: auto;
+    font-size: 14px;
+  }
+  .theme-name {
+    display: inline;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .menu-toggle .icon {
+      transition: none;
+    }
+  }
+  .site-footer {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: var(--s-1);
+    height: auto;
+    padding-top: var(--s-4);
+    padding-bottom: calc(var(--s-4) + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* Uvod */
+  .route-canvas {
+    height: clamp(200px, calc(var(--view-h) * 0.36), 340px);
+  }
+  .hero-inner {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s-2);
+  }
+  #uvod .route-readout {
+    order: -1;
+    gap: var(--s-2);
+    padding: var(--s-3) var(--s-4);
+  }
+  .hero-card {
+    padding: 20px;
+  }
+  .hero-title {
+    margin-top: var(--s-4);
+    font-size: clamp(40px, 12.4vw, 56px);
+    letter-spacing: -1.2px;
+  }
+  .hero-lead {
+    font-size: 16px;
+  }
+  .hero-actions {
+    flex-wrap: wrap;
+  }
+  .hero-actions > * {
+    flex: 1 1 auto;
+  }
+  .hero-legend {
+    gap: var(--s-2) var(--s-4);
+    margin-top: 20px;
+    padding-top: 20px;
+  }
+  /* Kraj */
+  .outro-card {
+    margin-top: 40px;
+  }
+  .outro-title {
+    margin-top: var(--s-4);
+    font-size: 32px;
+    letter-spacing: -0.8px;
+  }
+  .outro-lead {
+    margin-top: var(--s-4);
+    font-size: 16px;
+  }
+  .outro-stage .route-canvas {
+    height: clamp(220px, 62vw, 300px);
+  }
+  .outro-stage .route-readout {
+    align-self: stretch;
+    width: auto;
+  }
+  .outro-lit {
+    padding-bottom: 48px;
+  }
+
+  /* Problem */
+  .problem-top {
+    gap: var(--s-8);
+  }
+  .problem-text {
+    gap: var(--s-4);
+  }
+  .problem-lede {
+    font-size: 17px;
+  }
+  .school {
+    height: 216px;
+  }
+  .school-facts {
+    min-width: 132px;
+    font-size: 12px;
+  }
+  .route-count {
+    height: 84px;
+  }
+  .problem-slider {
+    margin-bottom: var(--s-6);
+  }
+  .problem-slider .slider {
+    flex: 1 1 100%;
+  }
+  .problem-slider .slider input[type="range"] {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
+  /* Ljestvica: tri kolone ne staju na 360 px. Red je broj gradova i broj ruta, a
+     stubac cifara ide ispod njih preko cijele širine; zaglavlje ima isti raspored. */
+  .ladder,
+  .ladder thead,
+  .ladder tbody {
+    display: block;
+  }
+  .ladder tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: var(--s-3);
+    padding: 9px 0;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .ladder thead tr {
+    padding-top: 0;
+    border-bottom-color: var(--line);
+  }
+  .ladder th,
+  .ladder td,
+  .ladder th:first-child,
+  .ladder td:first-child {
+    display: block;
+    width: auto;
+    padding: 0;
+    border: 0;
+  }
+  .ladder th:last-child,
+  .ladder td:last-child {
+    grid-column: 1 / -1;
+    width: auto;
+    padding-top: 6px;
+  }
+  .ladder td.num {
+    font-size: 13px;
+  }
+  .problem-apps {
+    margin-top: var(--s-8);
+    padding-top: var(--s-6);
+  }
+  .problem-purpose {
+    margin-bottom: var(--s-6);
+  }
+  .problem-apps-list {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  /* Laboratorija */
+  .lab-toolbar {
+    gap: var(--s-2) var(--s-3);
+  }
+  .lab-toolbar .segment {
+    display: flex;
+    width: 100%;
+  }
+  .lab-toolbar .segment > button {
+    flex: 1 1 0;
+    justify-content: center;
+    min-width: 0;
+    padding: 4px 6px;
+    line-height: 1.2;
+    text-align: center;
+    white-space: normal;
+  }
+  .lab-count {
+    margin-left: 0;
+  }
+  /* Izbor algoritma: izbornik sa grupama, odmah iznad platna. */
+  .lab-algos {
+    display: none;
+  }
+  .lab-algo-pick {
+    display: block;
+    margin: var(--s-3) 0;
+  }
+  .lab-work {
+    --lab-stage-h: min(max(300px, 104vw), max(300px, calc(var(--view-h) - 56px - 124px)));
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  /* Redosljed na telefonu: platno, kontrole, opis koraka, statistika, pseudokod, podešavanja. */
+  .lab-col,
+  .lab-side {
+    display: contents;
+  }
+  .lab-stage {
+    order: 1;
+  }
+  .lab-controls {
+    order: 2;
+  }
+  .lab-what {
+    order: 3;
+  }
+  .lab-stats {
+    order: 4;
+  }
+  .lab-code-panel {
+    order: 5;
+  }
+  .lab-settings {
+    order: 6;
+  }
+  .lab-caption {
+    top: 10px;
+    left: var(--s-3);
+    right: var(--s-3);
+    align-items: flex-start;
+    gap: var(--s-2);
+    font-size: 13px;
+    line-height: 1.35;
+  }
+  .lab-caption .mark {
+    margin-top: 4px;
+  }
+  /* Opis ispod naslova staje u dva reda umjesto da se odsiječe u jednom. */
+  .lab-caption > span:last-child {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+  }
+  .lab-legend {
+    left: var(--s-3);
+    right: var(--s-3);
+    bottom: 10px;
+    gap: 2px 14px;
+    font-size: 12px;
+  }
+  .lab-legend-line {
+    width: 20px;
+  }
+  /* Kontrole u dva reda: ponovo, pusti, korak; ispod brzina i brojač koraka.
+     Traka napretka je gornja ivica trake. */
+  .lab-controls {
+    flex-wrap: wrap;
+    gap: 2px var(--s-2);
+    padding-top: 10px;
+  }
+  .lab-play {
+    flex: 1 1 calc(100% - 2 * 44px - 2 * var(--s-2));
+  }
+  .lab-speed {
+    flex: 1 1 0;
+    gap: var(--s-2);
+    min-width: 0;
+    margin-left: 0;
+  }
+  .lab-speed input[type="range"] {
+    flex: 1;
+    width: auto;
+    min-width: 56px;
+  }
+  .lab-speed .slider-value {
+    min-width: 40px;
+  }
+  .lab-progress {
+    flex: none;
+    margin-left: var(--s-2);
+  }
+  .lab-progress-head {
+    gap: var(--s-2);
+  }
+  .lab-progress-bar {
+    position: absolute;
+    top: -1px;
+    right: 0;
+    left: 0;
+  }
+  .lab-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    height: auto;
+  }
+  .lab-stats .stat {
+    padding: 12px 14px;
+  }
+  .lab-what {
+    height: 208px;
+  }
+  /* Pseudokod je cijeli na stranici; ne skroluje u svom okviru. */
+  .lab-code-panel {
+    min-height: 0;
+  }
+  .lab-code {
+    margin: 0 -14px;
+    overflow-y: visible;
+  }
+  .lab-code .code-line {
+    padding-right: 14px;
+    padding-left: 11px;
+  }
+  .lab-code-path {
+    display: none;
+  }
+  .lab-setting {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .lab-setting .select {
+    flex: 1 1 100%;
+    max-width: none;
+    margin-top: var(--s-2);
+  }
+  .lab-setting .slider {
+    flex: 1 1 100%;
+  }
+  .lab-setting .slider input[type="range"] {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
+  .lab-structures {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s-4);
+  }
+
+  /* Trka */
+  .race-meter {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "count"
+      "controls"
+      "scale";
+    gap: var(--s-4);
+    padding: var(--s-4);
+    margin-bottom: var(--s-4);
+  }
+  .race-work {
+    font-size: 52px;
+    letter-spacing: -2px;
+  }
+  .race-work.is-long {
+    font-size: 34px;
+    letter-spacing: -1px;
+    line-height: 1.68;
+  }
+  .race-controls {
+    align-items: stretch;
+    gap: var(--s-1);
+  }
+  .race-buttons .btn-primary {
+    flex: 1;
+  }
+  .race-controls .slider input[type="range"] {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
+  /* Uska skala: natpis ima svaka druga dekada. */
+  .race-tick.is-alt {
+    font-size: 0;
+  }
+  /* Dvije kolone učesnika; isključeni zauzimaju cijeli red, kao napomena. */
+  .race-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s-2);
+  }
+  .race-panel {
+    gap: var(--s-2);
+    min-height: 0;
+    padding: 10px;
+  }
+  .race-panel.is-off {
+    grid-column: 1 / -1;
+    padding: 12px 14px;
+  }
+  .race-panel-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    min-height: 54px;
+  }
+  .race-panel.is-off .race-panel-head {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 0;
+  }
+  .race-name {
+    align-items: flex-start;
+    gap: var(--s-2);
+    font-size: 13px;
+    line-height: 1.3;
+  }
+  .race-name .mark {
+    margin-top: 4px;
+  }
+  .race-status {
+    padding-left: 18px;
+    font-size: 11px;
+  }
+  .race-panel.is-off .race-status {
+    padding-left: 0;
+  }
+  .race-panel canvas {
+    height: 124px;
+  }
+  .race-foot {
+    min-height: 30px;
+    font-size: 11px;
+    line-height: 1.35;
+    white-space: normal;
+  }
+  .race-panel.is-off .race-foot {
+    display: none;
+  }
+  /* Tabela rezultata: red je kartica, ime pa četiri vrijednosti sa svojim nazivima. */
+  .race-table,
+  .race-table tbody {
+    display: block;
+  }
+  .race-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .race-table tr {
+    display: grid;
+    grid-template-columns: 1.2fr 1.1fr 1.2fr 1fr;
+    gap: 6px var(--s-2);
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .race-table td,
+  .race-table td.num {
+    width: auto;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+  }
+  .race-table td:first-child {
+    grid-column: 1 / -1;
+  }
+  .race-table td.num {
+    overflow: hidden;
+    font-size: 12px;
+    text-align: left;
+    text-overflow: ellipsis;
+  }
+  .race-table td.num::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 2px;
+    font-size: 9.5px;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    color: var(--text-3);
+  }
+  .race-table tbody tr:hover {
+    background: transparent;
+  }
+  .race-notes {
+    margin-top: var(--s-4);
+  }
+
+  /* Mjerenja */
+  .charts-bottom {
+    margin-top: var(--s-8);
+  }
+  .charts-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .chart-title {
+    font-size: 17px;
+  }
+  .chart-tip {
+    min-width: 176px;
+    padding: 10px;
+  }
+  .chart-table--growth th:nth-child(2) {
+    width: 84px;
+  }
+  .chart-table--growth th:nth-child(3) {
+    width: 92px;
+  }
+  .chart-table th {
+    white-space: normal;
+  }
+  .chart-table .name {
+    align-items: flex-start;
+    line-height: 1.35;
+  }
+  .chart-table .name .mark,
+  .chart-table .name .chart-sample {
+    margin-top: 4px;
+  }
+  /* Šest kolona TSPLIB tabele ne staje: skroluje u svom okviru, ime ostaje na mjestu. */
+  .chart-scroll {
+    margin-right: calc(-1 * var(--pad-r));
+    padding-right: var(--pad-r);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+  }
+  .chart-table--tsplib {
+    width: auto;
+    min-width: 100%;
+  }
+  .chart-table--tsplib th:first-child,
+  .chart-table--tsplib td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    width: 132px;
+    min-width: 132px;
+    max-width: 132px;
+    background: var(--bg);
+  }
+  .chart-table--tsplib tbody tr:hover td:first-child {
+    background: var(--surface);
+  }
+  .chart-table--tsplib td.num,
+  .chart-table--tsplib th.num {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+
+  /* Mapa: karta, pa izbor i rezultat. */
+  .map-work {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+  .map-canvas {
+    position: relative;
+    top: auto;
+  }
+  .map-canvas canvas {
+    aspect-ratio: 0.88;
+    max-height: calc(var(--view-h) - 72px);
+  }
+  .map-side {
+    gap: 20px;
+  }
+  .map-result {
+    padding: var(--s-4);
+  }
+  .map-km-value {
+    font-size: 52px;
+  }
+}

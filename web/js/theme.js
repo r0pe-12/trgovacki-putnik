@@ -44,6 +44,9 @@ export function setTheme(theme, { animate = true } = {}) {
     // tema važi do zatvaranja stranice
   }
   syncSwitch();
+  // Boja trake browsera na telefonu prati pozadinu teme.
+  const bg = cssVar("--bg");
+  if (bg) document.querySelector('meta[name="theme-color"]')?.setAttribute("content", bg);
   if (changed) for (const cb of [...listeners]) cb(theme);
 }
 

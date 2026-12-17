@@ -2,7 +2,8 @@
 <html lang="sr-Latn-ME" data-theme="tamna">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b1118" />
     <title>Trgovački putnik</title>
     <meta name="description" content="Devet algoritama za problem trgovačkog putnika, izvršenih u browseru: laboratorija, trka, mjerenja i mapa." />
     <script>
@@ -16,27 +17,35 @@
     <link rel="stylesheet" href="css/base.css" />
     <link rel="stylesheet" href="css/components.css" />
     <link rel="stylesheet" href="css/sections.css" />
+    <link rel="stylesheet" href="css/responsive.css" />
     <script defer src="vendor/gsap/gsap.min.js"></script>
     <script type="module" src="js/main.js"></script>
   </head>
   <body>
-    <p class="narrow-note" role="note">Stranica je pravljena za ekran širine 1280 px i više.</p>
     <header class="site-header">
       <a class="brand" href="#uvod">trgovački putnik</a>
+      <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-menu" aria-label="Sekcije i tema">
+        <span class="menu-no mono">01</span><span class="menu-name">Uvod</span>
+        <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-chevron-down"></use></svg>
+      </button>
+      <div class="site-menu" id="site-menu">
       <nav class="site-nav" aria-label="Sekcije">
+        <a class="nav-menu-only" href="#uvod"><span class="nav-no">01</span>Uvod</a>
         <a href="#problem"><span class="nav-no">02</span>Problem</a>
         <a href="#laboratorija"><span class="nav-no">03</span>Laboratorija</a>
         <a href="#trka"><span class="nav-no">04</span>Trka</a>
         <a href="#mjerenja"><span class="nav-no">05</span>Mjerenja</a>
         <a href="#mapa"><span class="nav-no">06</span>Mapa</a>
+        <a class="nav-menu-only" href="#kraj"><span class="nav-no">07</span>Kraj</a>
       </nav>
       <div class="segment theme-switch" role="group" aria-label="Tema">
         <button type="button" data-theme-set="tamna" aria-pressed="true">
-          <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-moon"></use></svg>Tamna
+          <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-moon"></use></svg><span class="theme-name">Tamna</span>
         </button>
         <button type="button" data-theme-set="svijetla" aria-pressed="false">
-          <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-sun"></use></svg>Svijetla
+          <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-sun"></use></svg><span class="theme-name">Svijetla</span>
         </button>
+      </div>
       </div>
     </header>
     <main>
